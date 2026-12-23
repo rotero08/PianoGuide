@@ -85,6 +85,11 @@ const { title, open = false, icon = 'play-box' } = Astro.props;
   .collapsible-header:hover {
     background-color: rgba(255, 255, 255, 0.02) !important;
   }
+  /* Inside the box, which clips anything drawn outside it. */
+  .collapsible-header:focus-visible {
+    outline: 2px solid var(--gold) !important;
+    outline-offset: -2px !important;
+  }
 
   .collapsible-header h3 {
     margin: 0 !important;
@@ -145,6 +150,9 @@ const { title, open = false, icon = 'play-box' } = Astro.props;
     line-height: 1.55 !important;
     margin-top: 0 !important;
     margin-bottom: 0 !important;
+  }
+  .collapsible-content :global(:is(p, ul, ol) + :is(p, ul, ol)) {
+    margin-top: 0.6rem !important;
   }
   .collapsible-content :global(h4 a) {
     color: var(--gold) !important;

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 "The Complete Pianist": a self-paced piano curriculum published as a docs site. Astro 6 + Starlight; the content is MDX in `src/content/docs/`, built from custom components in `src/components/` and editable through the Keystatic admin. Readers tick off tasks, mark resources done and pick benchmarks; all of that state lives in their browser (localStorage), there is no backend.
 
-`README.md` is the public face of the project: what it is and what it does, with the logo, badges and screenshots, and little else. Technical and setup detail belongs in this file, not there. `site.config.mjs` holds the facts several files share: the GitHub repository, the production branch, the site's addresses, the GitHub App slug and the list of sidebar sections.
+`README.md` is the public face of the project: what it is and what it does, with the logo, badges and screenshots, and little else. Technical and setup detail belongs in this file, not there. `site.config.mjs` holds the facts several files share: the GitHub repository, the production branch, the site's addresses, the GitHub App slug, the list of sidebar sections and the package components pages may use.
 
 ## Commands
 
@@ -18,19 +18,21 @@ corepack pnpm dev:github   # the same with the admin in GitHub mode (creating th
 corepack pnpm build        # production build: static site in dist/client/, Worker in dist/server/
 corepack pnpm preview      # serve the build on the Workers runtime (workerd)
 corepack pnpm check        # astro sync + type-check (see limits below)
-corepack pnpm test         # the three test scripts below; run build first
+corepack pnpm test         # the four test scripts below; run build first
 corepack pnpm exec wrangler deploy --dry-run   # validate deploy packaging
 corepack pnpm screenshots  # retake the README screenshots from the build (.github/assets/)
 ```
 
+- `tests/content-guard.mjs` checks that the content guard (see "Content may not run code") refuses hostile pages and accepts what pages use. It needs no build and no browser.
 - `tests/smoke.mjs` drives the *built* site in a local Chromium-family browser and exercises every interactive widget. Its expectations use the Level 1 page as fixture, so update them when that page's ids or resource counts change.
-- `tests/routes.mjs` serves the build with `astro preview` and checks what the Worker answers: the admin, the preview endpoint (including that it cannot be used as an open redirect) and the "Edit page" link. It sends requests as browser navigations, which is what catches a route missing from `run_worker_first` (see Cloudflare below).
-- `tests/keystatic.mjs` starts its own dev server and checks that every page opens and saves cleanly in Keystatic. Run any of the three directly with `node tests/<name>.mjs`. There is no linter.
+- `tests/routes.mjs` serves the build with `astro preview` and checks what the Worker answers: the admin, the preview endpoint (including that it cannot be used as an open redirect), the "Edit page" link and the security headers. It sends requests as browser navigations, which is what catches a route missing from `run_worker_first` (see Cloudflare below).
+- `tests/keystatic.mjs` starts its own dev server and checks that every page opens and saves cleanly in Keystatic. Run any of the four directly with `node tests/<name>.mjs`. There is no linter. The browser tests use the Chrome, Chromium, Brave or Edge found on the machine; `CHROME_BIN` picks one.
+- `.github/workflows/ci.yml` runs the build, the check and the tests on every pull request, without secrets. Actions are pinned to commit SHAs; Dependabot (`.github/dependabot.yml`) updates them and the packages.
 - `pnpm check` only type-checks `.ts` files (scripts, utils, Keystatic config, generated component types). `.astro` frontmatter is not checked: the project uses TypeScript 7, which `@astrojs/check` does not support. The script filters out errors from Starlight's own shipped `.ts` sources.
 - `wrangler deploy` publishes the live site. Only run it when asked. There is deliberately no `deploy` script: `pnpm deploy` is a built-in pnpm command, not a script runner.
 - When stopping a dev server you started, kill it by port (`lsof -ti tcp:<port>`); `pkill -f` with the command text also matches the shell running it.
 
-Version constraints that are deliberate (don't "fix" them by upgrading): Astro 6, Starlight 0.40, `@astrojs/cloudflare` 13, `@astrojs/react` 5. Newer majors exist, so `astro add <x>` and unpinned `pnpm add` pull incompatible versions; install integrations by explicit compatible version. TypeScript 7 removed `baseUrl`; `tsconfig.json` paths must stay relative. Packages with install scripts must be approved under `allowBuilds` in `pnpm-workspace.yaml`.
+Version constraints that are deliberate (don't "fix" them by upgrading): Astro 6, Starlight 0.40, `@astrojs/cloudflare` 13, `@astrojs/react` 5. Newer majors exist, so `astro add <x>` and unpinned `pnpm add` pull incompatible versions; install integrations by explicit compatible version. TypeScript 7 removed `baseUrl`; `tsconfig.json` paths must stay relative. Packages with install scripts must be approved under `allowBuilds` in `pnpm-workspace.yaml`. `@astrojs/markdown-remark` is pinned to the version Astro itself depends on: change the two together. Where the system has its own libvips, `pnpm install` may try to compile `sharp` and fail; `SHARP_IGNORE_GLOBAL_LIBVIPS=1` makes it use the prebuilt binary.
 
 ## Git
 
@@ -56,7 +58,7 @@ Each public component declares `export interface Props` with JSDoc in its frontm
 2. **Editor types**, generated into `.astro/integrations/mdx-components/components.d.ts`: hover docs, prop autocomplete and value completion in `.mdx` (the MDX language server cannot read `.astro` files).
 3. **`virtual:mdx-components`**, the same information as data. `src/keystatic/components.ts` turns it into the Keystatic editing form of each component: `string` → text, `boolean` → checkbox, literal union → dropdown, `Item[]` of an exported interface → list. Checkboxes and dropdowns left at their `@default` are not written to the file.
 
-Consequences: never hand-write component type declarations or Keystatic forms for our components; give every prop JSDoc with `@default` where one exists (Keystatic's "omit when default" depends on it); keep prop types to the shapes above. The exception is components from packages (Starlight's cards on the home page): they are listed under `external` in `astro.config.mjs` and their forms are hand-written in `src/keystatic/components.ts`.
+Consequences: never hand-write component type declarations or Keystatic forms for our components; give every prop JSDoc with `@default` where one exists (Keystatic's "omit when default" depends on it); keep prop types to the shapes above. The exception is components from packages (Starlight's cards on the home page): they are listed in `PACKAGE_COMPONENTS` in `site.config.mjs`, with the props a page may set, and their forms are hand-written in `src/keystatic/components.ts`.
 
 ### Content must stay Keystatic-editable
 
@@ -64,19 +66,29 @@ Keystatic's MDX editor rejects a whole page if it meets anything it has no model
 
 Keystatic drops any frontmatter key its form does not list, so a page's frontmatter is exactly `title`, `description` and `sidebar` (`order`, optional `label`); the home page has its own form. The sidebar is generated from the section folders and ordered by `sidebar.order`, which is why a page created in the admin appears without a config change. A new section is a folder plus one line in `SECTIONS` (`site.config.mjs`): the sidebar group and the Keystatic collection both come from that list.
 
+### Content may not run code
+
+Pages come from contributors, and MDX runs what it contains: on the build machine (`import`, `{expressions}`) or in readers' browsers (HTML, `javascript:` links), where a script can take the GitHub token of a signed-in editor. `integrations/content-guard.mjs` therefore checks every Markdown file in `src/content` before Astro reads any. `astro build` and `astro sync` fail on a problem, `astro dev` only warns. It is an allow-list; when a page needs something new, widen it there and add a case to `tests/content-guard.mjs`:
+
+- Body: Markdown and the site's components with the props they declare. A `{…}` value must be written out (`cols={2}`, a list of plain objects), and an address must be plain text.
+- Frontmatter: the settings named above, without HTML. Only pages directly in `docs/` may also set `template`, `tableOfContents`, `pagefind`, `editUrl: false` and a `hero`.
+- What a prop's value may be is in `integrations/content-rules.mjs`, which the Keystatic forms use too. A prop whose name ends in `link`, `url`, `href` or `src` is treated as an address (site path, `http`, `https` or `mailto`), so name address props that way.
+
+The guard reads pages only. A component that builds HTML from a string (`set:html`) still has to escape it (`src/utils/html.ts`).
+
 ### The admin: local files in dev, GitHub on the deployed site
 
 `keystatic.config.ts` defines one collection per section, a singleton for the home page and the "Editing guide" singleton. Where it stores content is decided by `usesGitHub` in `src/keystatic/admin.ts`:
 
 - **`pnpm dev`: local mode.** Save writes the `.mdx` files of the working copy. The dev server runs on Node without the Cloudflare adapter (`isDev` in `astro.config.mjs`) because this needs a real filesystem.
-- **Builds (and `pnpm dev:github`): GitHub mode.** The admin and its API are on-demand routes of the Worker. People sign in with GitHub through a GitHub App; someone with write access commits straight to the branch (on `main` that publishes), anyone else is taken through forking the repository and opening a pull request. That behaviour is Keystatic's own; nothing here implements it. It needs three Worker secrets (`KEYSTATIC_GITHUB_CLIENT_ID`, `KEYSTATIC_GITHUB_CLIENT_SECRET`, `KEYSTATIC_SECRET`) and the app's slug in `site.config.mjs`. Where the secrets are missing (branch previews) `src/middleware.ts` answers the admin routes with an explanation instead of Keystatic's bare error.
+- **Builds (and `pnpm dev:github`): GitHub mode.** The admin and its API are on-demand routes of the Worker. People sign in with GitHub through a GitHub App; someone with write access commits straight to the branch (on `main` that publishes), anyone else is taken through forking the repository and opening a pull request. That behaviour is Keystatic's own; nothing here implements it. It needs three Worker secrets (`KEYSTATIC_GITHUB_CLIENT_ID`, `KEYSTATIC_GITHUB_CLIENT_SECRET`, `KEYSTATIC_SECRET`, the last at least 32 characters) and the app's slug in `site.config.mjs`. Where any is missing (branch previews) `src/middleware.ts` answers the admin routes with an explanation instead of Keystatic's bare error.
 
   The GitHub App was created with Keystatic's own setup screen (`pnpm dev:github`, then `/keystatic`), which writes the four values to an untracked `.env`; `wrangler secret bulk .env` uploads them. The app only accepts sign-ins from the callback addresses registered with it, so if the site moves, add `https://<new address>/api/keystatic/github/oauth/callback` in the app's settings on GitHub. It must be installed on the repository for saves to work.
 
 Pieces around it:
 
 - **"Edit page" link** (`src/components/overrides/EditLink.astro`) at the foot of every page opens that page's editor. Admin addresses differ by mode (GitHub mode puts `/branch/<name>/` in them); build them with `adminPath()` from `src/keystatic/admin.ts`. A build renders the link only when `KEYSTATIC_GITHUB_APP_SLUG` is set and it is the production branch being built.
-- **Preview button** (`previewUrl` in the config, answered by `src/pages/api/preview.ts`). Pages are built ahead of time, so a branch cannot be rendered on demand: the endpoint sends the editor to where that branch is built, which is the site itself for `main` and Cloudflare's per-branch preview build for anything else. It only ever redirects to a path of this site or to that preview host; keep it that way.
+- **Preview button** (`previewUrl` in the config, answered by `src/pages/api/preview.ts`). Pages are built ahead of time, so a branch cannot be rendered on demand: the endpoint sends the editor to where that branch is built, which is the site itself for `main` and Cloudflare's per-branch preview build for anything else. It only ever redirects to a path of this site or to that preview host; keep it that way (a path that resolves to `//…` is another site). It gives no link for a branch name too long to be part of a host name.
 - **Editing guide** (`src/keystatic/guide.tsx`) is a tutorial inside the admin: a form field that renders text and stores nothing (`src/keystatic/guide.yaml` exists only so the entry does not show as "unsaved"). The public version is `src/content/docs/reference/contributing.mdx`. Both describe the editor's actual buttons, so change them together and check the wording against the running admin.
 
 ### "On this page"
@@ -95,6 +107,7 @@ Behaviour lives in `src/scripts/*.ts` and is pulled in by a `<script>import '../
 
 - Starlight has no client-side router: scripts run once per full page load. Don't add `astro:page-load` handlers.
 - Don't use `<script is:inline>` (or `define:vars`) in components: it is emitted once per instance. That previously put a dozen copies of the same script on each level page.
+- Don't write `onclick=` or other handler attributes: the Content-Security-Policy (see Cloudflare below) blocks them.
 - State is JSON under `cp-*` localStorage keys (`store.ts`). `<Task id>` and `<Resource id>` values are those keys: they must be unique across the whole site, and renaming one discards readers' saved progress.
 - Progress read-outs share one contract: an element with `data-progress-tasks="<ids>"` containing `[data-progress-bar]` and `[data-progress-label]`.
 
@@ -129,6 +142,7 @@ Builds use the Cloudflare adapter, which targets **Workers**; since Astro 6 it d
 The on-demand routes (`export const prerender = false`) are the Keystatic admin (`/keystatic/*`), its API (`/api/keystatic/*`) and `/api/preview`. They run on workerd, so anything they import must avoid Node-only APIs. What is not obvious from the files:
 
 - **A new on-demand route must be added to `assets.run_worker_first` in `wrangler.jsonc`.** With `not_found_handling: "404-page"`, Cloudflare answers a browser navigation to a path that is not a file with the 404 page without running the Worker. Such a route works with `curl` and 404s in the browser; `tests/routes.mjs` exists to catch exactly that.
+- **Security headers are in two places** that must match: `public/_headers` for files and `src/middleware.ts` for what the Worker answers (Cloudflare does not apply `_headers` to those). `tests/routes.mjs` compares them.
 - `astro.config.mjs` names a session driver only to stop the adapter from defaulting to a Cloudflare KV store (nothing uses sessions), and excludes `@keystatic/astro` from dependency pre-bundling because esbuild cannot resolve the virtual module its routes import. Both look removable and are not.
 - Cloudflare (Workers Builds) is connected to the repository and builds and deploys every push to `main` (`pnpm run build`, then `npx wrangler deploy`), which is how a save in the live editor reaches the site. `site.config.mjs` holds the site's addresses; change `SITE_URL` there if it gets its own domain.
 - Branch previews come from Workers Builds running `wrangler preview` for branches other than `main`, when preview builds are enabled for the Worker; they are served at `<branch>-<worker>.<account>.workers.dev` and get none of the production secrets (the `previews` block in `wrangler.jsonc`), so the admin does not work there.

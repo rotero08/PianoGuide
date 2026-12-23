@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer-core';
 
 function findBrowser() {
   if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
-  for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'brave-browser', 'microsoft-edge']) {
+  for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'brave', 'brave-browser', 'microsoft-edge']) {
     try {
       return execFileSync('which', [name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     } catch {

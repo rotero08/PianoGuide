@@ -3,8 +3,9 @@ import cloudflare from '@astrojs/cloudflare';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
 import keystatic from '@keystatic/astro';
+import contentGuard from './integrations/content-guard.mjs';
 import mdxComponents from './integrations/mdx-components.mjs';
-import { GITHUB_REPO, KEYSTATIC_GITHUB_APP_SLUG, SECTIONS, SITE_URL } from './site.config.mjs';
+import { GITHUB_REPO, KEYSTATIC_GITHUB_APP_SLUG, PACKAGE_COMPONENTS, SECTIONS, SITE_URL } from './site.config.mjs';
 
 // `astro dev` runs on Node, without the adapter: there the Keystatic admin edits the files on
 // disk, which needs a real filesystem. Builds use the Cloudflare adapter; the admin they contain
@@ -78,13 +79,9 @@ export default defineConfig({
 				...SECTIONS.map(({ label, directory }) => ({ label, items: [{ autogenerate: { directory } }] })),
 			],
 		}),
-		mdxComponents({
-			// Starlight's own cards, used on the home page. `Card` there would clash with ours.
-			external: {
-				StarlightCard: { from: '@astrojs/starlight/components', name: 'Card' },
-				CardGrid: { from: '@astrojs/starlight/components', name: 'CardGrid' },
-			},
-		}),
+		mdxComponents({ external: PACKAGE_COMPONENTS }),
+		// Stops the build when a content page would run code, inject HTML or link to a script.
+		contentGuard({ external: PACKAGE_COMPONENTS }),
 		// The admin is a React app; nothing else on the site uses React.
 		react(),
 		keystatic(),

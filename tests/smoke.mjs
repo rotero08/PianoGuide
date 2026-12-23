@@ -2,11 +2,12 @@
 //
 // Browser smoke test for the interactive parts of the site: checklists and progress bars,
 // resource drawers (done / pin), the benchmark picker, the "On this page" outline, citations and
-// the bibliography, the searchable grid and the piano. It drives the *built* site in a headless browser, so run
-// `pnpm build` first, then `pnpm test`.
+// the bibliography, the searchable grid, the piano (also on a phone), saved progress across tabs,
+// its export, import and reset, and every page at phone width. It drives the *built* site in a
+// headless browser, so run `pnpm build` first, then `pnpm test`.
 //
 // The checks use the Level 1 page as their fixture (ids like `lvl1-siskind`, `check-lvl1-triads`,
-// `lvl1-haydn`, and its 2 / 1 / 3 resource counts). If that page's content changes, update the
+// `lvl1-haydn`, and its 3 / 1 / 3 resource counts). If that page's content changes, update the
 // expectations below to match.
 
 import fs from 'node:fs';
@@ -28,7 +29,7 @@ const server = http.createServer((req, res) => {
   let file = path.join(SITE, decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   const found = fs.existsSync(file);
-  res.writeHead(found ? 200 : 404, { 'content-type': MIME[path.extname(found ? file : '.html')] ?? 'application/octet-stream' });
+  res.writeHead(found ? 200 : 404, { 'content-type': MIME[found ? path.extname(file) : '.html'] ?? 'application/octet-stream' });
   res.end(fs.readFileSync(found ? file : path.join(SITE, '404.html')));
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -39,17 +40,20 @@ const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail: typeof detail === 'string' ? detail : JSON.stringify(detail) });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Opens a page with clean (or seeded) saved progress and records any script errors. */
-async function open(route, storage = {}) {
+/**
+ * Opens a page with clean (or seeded) saved progress and records any script errors. A `storage` of
+ * null leaves what is saved alone, so that a second tab sees what the first one saved.
+ */
+async function open(route, storage = {}, viewport = { width: 1440, height: 900 }) {
   const page = await browser.newPage();
-  await page.setViewport({ width: 1440, height: 900 });
+  await page.setViewport(viewport);
   page.errors = [];
   page.on('pageerror', (error) => page.errors.push(error.message));
   // Web fonts are irrelevant here and would make the test depend on the network.
   await page.setRequestInterception(true);
   page.on('request', (request) => (/fonts\.(googleapis|gstatic)\.com/.test(request.url()) ? request.abort() : request.continue()));
   await page.evaluateOnNewDocument((seed) => {
-    if (sessionStorage.getItem('seeded')) return; // keep state across reloads within the tab
+    if (!seed || sessionStorage.getItem('seeded')) return; // keep state across reloads within the tab
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
     for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value);
@@ -61,6 +65,7 @@ async function open(route, storage = {}) {
 
 /** Clicks an element after centring it, so the sticky site header can never intercept the click. */
 async function click(page, selector) {
+  await page.bringToFront();
   await page.$eval(selector, (el) => el.scrollIntoView({ block: 'center' }));
   await sleep(30);
   await page.click(selector);
@@ -68,6 +73,8 @@ async function click(page, selector) {
 }
 
 const text = (page, selector) => page.$eval(selector, (el) => el.textContent.trim());
+/** Gives another tab time to hear of a change. Polls on a timer: a hidden tab paints no frames. */
+const settle = (page, condition, arg) => page.waitForFunction(condition, { polling: 50, timeout: 5000 }, arg).catch(() => {});
 const stored = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
 const benchIds = (page, list) => page.$$eval(`${list} .uv-bench-item`, (cards) => cards.map((card) => card.dataset.benchId).join());
 
@@ -77,7 +84,7 @@ try {
   const row = (id) => `[data-res-id="${id}"]`;
   const bench = (id) => `[data-bench-id="${id}"]`;
 
-  check('columns count their resources', (await text(page, '#technique .ct-progress-text')) === '0/2 done' && (await text(page, '#reading .ct-progress-text')) === '0/1 done');
+  check('columns count their resources', (await text(page, '#technique .ct-progress-text')) === '0/3 done' && (await text(page, '#reading .ct-progress-text')) === '0/1 done');
 
   await click(page, `${row('lvl1-siskind')} .res-done-checkbox`);
   const siskind = await page.$eval(row('lvl1-siskind'), (el) => ({ done: el.classList.contains('done'), open: el.open }));
@@ -86,7 +93,7 @@ try {
   await click(page, `${row('lvl1-leadsheets')} .res-title-label`);
   await click(page, `${row('lvl1-leadsheets')} .res-mark-btn`);
   check('"Mark as done" marks a drawer done', await page.$eval(row('lvl1-leadsheets'), (el) => el.classList.contains('done')));
-  check('column progress follows', (await text(page, '#technique .ct-progress-text')) === '2/2 done', await text(page, '#technique .ct-progress-text'));
+  check('column progress follows', (await text(page, '#technique .ct-progress-text')) === '2/3 done', await text(page, '#technique .ct-progress-text'));
   check('done state is saved', (await stored(page, 'cp-checked-resources'))['lvl1-siskind'] === true);
 
   check('alternatives drawer counts its rows', (await text(page, '.alt-progress-text')) === '0/3 done', await text(page, '.alt-progress-text'));
@@ -100,7 +107,7 @@ try {
   check('both counters follow the move', (await text(page, '#reading .ct-progress-text')) === '0/2 done' && (await text(page, '.alt-progress-text')) === '0/2 done');
 
   await click(page, '#check-lvl1-triads');
-  check('ticking a task updates the track percentage', (await text(page, '.vh-pct-label')) === '25%', await text(page, '.vh-pct-label'));
+  check('ticking a task updates the track percentage', (await text(page, '.vh-pct-label')) === '33%', await text(page, '.vh-pct-label'));
   check('a ticked task is struck through', (await page.$eval('.task-row-container:has(#check-lvl1-triads) .task-body-content', (el) => getComputedStyle(el).textDecorationLine)).includes('line-through'));
   check('tasks are saved under their own key only', (await stored(page, 'cp-completed-tasks'))['check-lvl1-triads'] === true && !('check-lvl1-triads' in (await stored(page, 'cp-checked-resources'))));
 
@@ -131,7 +138,7 @@ try {
       pieceDone: q('[data-bench-id="lvl1-haydn"]').classList.contains('completed'),
     };
   });
-  check('everything survives a reload', reloaded.drawers && reloaded.technique === '2/2 done' && reloaded.pinnedInColumn && reloaded.task && reloaded.percent === '25%' && reloaded.bar === '25%' && reloaded.standaloneBenchmark && reloaded.pieceDone, reloaded);
+  check('everything survives a reload', reloaded.drawers && reloaded.technique === '2/3 done' && reloaded.pinnedInColumn && reloaded.task && reloaded.percent === '33%' && reloaded.bar.startsWith('33') && reloaded.standaloneBenchmark && reloaded.pieceDone, reloaded);
   check('benchmark choice survives a reload', (await benchIds(page, '.bench-main-active-list')) === 'lvl1-haydn,lvl1-beyer');
 
   await click(page, `${bench('lvl1-beyer')} .pin-btn`);
@@ -164,7 +171,7 @@ try {
     const overall = document.querySelector('.po-overall-header');
     return { level1: card('Level 1'), technique1: card('Technique 1'), overall: overall.querySelector('.po-big-pct').textContent.trim(), total: overall.dataset.progressTasks.split(' ').length };
   });
-  check('dashboard shows per-track and overall progress', dashboard.level1 === '50%' && dashboard.technique1 === '25%' && dashboard.overall === `${Math.round((3 / dashboard.total) * 100)}%`, dashboard);
+  check('dashboard shows per-track and overall progress', dashboard.level1 === '67%' && dashboard.technique1 === '25%' && dashboard.overall === `${Math.round((3 / dashboard.total) * 100)}%`, dashboard);
   check('dashboard runs without script errors', page.errors.length === 0, page.errors.join(' | '));
   await page.close();
 
@@ -203,6 +210,176 @@ try {
   await page.keyboard.up('a');
   check('piano key lights while its letter is held', pressed && !(await page.$eval('[data-note="C4"]', (el) => el.classList.contains('pressed'))));
   check('home runs without script errors', page.errors.length === 0, page.errors.join(' | '));
+  await page.close();
+
+  // ---------- Piano on a phone ----------
+  page = await open('/', {}, { width: 375, height: 740, isMobile: true, hasTouch: true });
+  const phone = await page.evaluate(() => {
+    const shown = [...document.querySelectorAll('.piano-key')].filter((key) => key.offsetParent);
+    const board = document.querySelector('.keyboard').getBoundingClientRect();
+    const whites = shown.filter((key) => key.classList.contains('key-white'));
+    return {
+      whites: whites.map((key) => key.dataset.note).join(),
+      narrowest: Math.round(Math.min(...whites.map((key) => key.getBoundingClientRect().width))),
+      inside: shown.every((key) => key.getBoundingClientRect().left >= board.left - 1 && key.getBoundingClientRect().right <= board.right + 1),
+    };
+  });
+  check('a phone shows one octave, with keys wide enough to hit', phone.whites === 'C4,D4,E4,F4,G4,A4,B4,C5' && phone.narrowest >= 30 && phone.inside, phone);
+  await page.evaluate(() => {
+    const key = document.querySelector('[data-note="C4"]');
+    new MutationObserver(() => (window.lit ||= key.classList.contains('pressed'))).observe(key, { attributes: true });
+  });
+  await page.tap('[data-note="C4"]');
+  await sleep(100);
+  check('a tap plays a key', await page.evaluate(() => window.lit === true));
+  await click(page, '.piano-shortcuts input');
+  await page.reload({ waitUntil: 'load' });
+  await sleep(200);
+  await page.keyboard.down('a');
+  const silent = await page.$eval('[data-note="C4"]', (el) => !el.classList.contains('pressed'));
+  await page.keyboard.up('a');
+  check('letter keys can be turned off, and stay off', silent && !(await page.$eval('.piano-shortcuts input', (el) => el.checked)));
+  await page.close();
+
+  // ---------- Back to where the reader was ----------
+  page = await open('/curriculum/level-1/');
+  await page.goto(`${origin}/`, { waitUntil: 'load' });
+  await sleep(200);
+  const resume = await page.evaluate(() => ({
+    href: document.querySelector('.continue-hero')?.getAttribute('href'),
+    note: document.querySelector('.continue-hero-note')?.textContent,
+  }));
+  check('the home page offers the way back to the last checklist', resume.href === '/curriculum/level-1/' && resume.note?.startsWith('Next unticked: '), resume);
+  await page.close();
+
+  // ---------- Two tabs at once ----------
+  const first = await open('/curriculum/level-1/');
+  const second = await open('/curriculum/level-1/', null);
+  const overview = await open('/foundations/introduction/', null);
+  await click(first, '#check-lvl1-triads');
+  await click(first, `${row('lvl1-siskind')} .res-done-checkbox`);
+  await click(first, `${bench('lvl1-haydn')} .select-bench-btn`);
+  await settle(second, () => document.querySelectorAll('.bench-main-active-list .uv-bench-item').length === 1);
+  const elsewhere = await second.evaluate(() => ({
+    task: document.querySelector('#check-lvl1-triads').checked,
+    done: document.querySelector('[data-res-id="lvl1-siskind"]').classList.contains('done'),
+    active: [...document.querySelectorAll('.bench-main-active-list .uv-bench-item')].map((card) => card.dataset.benchId).join(),
+  }));
+  check('an open tab follows what another one saves', elsewhere.task && elsewhere.done && elsewhere.active === 'lvl1-haydn', elsewhere);
+  await settle(overview, () => [...document.querySelectorAll('.po-row .po-pct')].some((el) => el.textContent.trim() === '33%'));
+  check('the dashboard in another tab follows too', (await overview.$$eval('.po-row', (rows) => rows.find((el) => el.querySelector('.po-name').textContent.startsWith('Level 1'))?.querySelector('.po-pct').textContent.trim())) === '33%');
+  await click(second, '.benchmark-selector-wrapper .alternatives-header');
+  await click(second, `${bench('lvl1-beyer')} .pin-btn`);
+  await settle(first, () => document.querySelectorAll('.bench-main-active-list .uv-bench-item').length === 2);
+  check('a second tab adds to the choice instead of replacing it', (await benchIds(first, '.bench-main-active-list')) === 'lvl1-haydn,lvl1-beyer', await benchIds(first, '.bench-main-active-list'));
+  for (const tab of [first, second, overview]) await tab.close();
+
+  // ---------- Storage that refuses to save ----------
+  page = await open('/curriculum/level-1/');
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await click(page, '#check-lvl1-triads');
+  await click(page, `${row('lvl1-siskind')} .res-done-checkbox`);
+  const refused = await page.evaluate(() => ({
+    percent: document.querySelector('.vh-pct-label').textContent.trim(),
+    done: document.querySelector('[data-res-id="lvl1-siskind"]').classList.contains('done'),
+  }));
+  check('ticks still work for the visit when storage refuses them', refused.percent === '33%' && refused.done && page.errors.length === 0, { ...refused, errors: page.errors });
+  await page.close();
+
+  // ---------- Export, import and reset ----------
+  page = await open('/foundations/introduction/', {
+    'cp-completed-tasks': JSON.stringify({ 'check-lvl1-triads': true }),
+    'cp-checked-resources': JSON.stringify({ 'lvl1-siskind': true }),
+    'cp-primary-bench-lvl1': 'lvl1-haydn',
+  });
+  // Catch the file instead of saving it.
+  await page.evaluate(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      window.exported = blob.text();
+      return create(blob);
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      window.exportedAs = this.download;
+    };
+  });
+  const level1 = () => page.$$eval('.po-row', (rows) => rows.find((el) => el.querySelector('.po-name').textContent.startsWith('Level 1'))?.querySelector('.po-pct').textContent.trim());
+  const choose = async (content) => {
+    await page.evaluate((contents) => {
+      const input = document.querySelector('[data-backup-file]');
+      const files = new DataTransfer();
+      files.items.add(new File([contents], 'backup.json', { type: 'application/json' }));
+      input.files = files.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, content);
+    await sleep(200);
+  };
+  await click(page, '.pb-details summary');
+  await click(page, '[data-backup="export"]');
+  const exported = await page.evaluate(async () => ({ name: window.exportedAs, file: JSON.parse(await window.exported) }));
+  const saved = exported.file.data;
+  check('export writes every saved mark to a file', /^piano-progress-\d{4}-\d\d-\d\d\.json$/.test(exported.name) && exported.file.app === 'the-complete-pianist' && saved['cp-completed-tasks']['check-lvl1-triads'] === true && saved['cp-checked-resources']['lvl1-siskind'] === true && saved['cp-primary-bench-lvl1'] === 'lvl1-haydn', exported);
+
+  // Written as text: an object literal would treat `__proto__` as the prototype.
+  await choose('{"app":"the-complete-pianist","version":1,"exported":"2026-01-31T10:00:00Z","data":{"cp-completed-tasks":{"check-lvl1-triads":false,"check-lvl1-dyads":true,"__proto__":true,"two words":true},"cp-other":{"a":true}}}');
+  const summary = await text(page, '[data-backup-summary]');
+  check('import asks first and says what the file holds', (await page.$eval('[data-backup-confirm="import"]', (el) => !el.hidden)) && summary === 'This backup from 2026-01-31 holds 1 ticked task.', summary);
+  await click(page, '[data-backup="merge"]');
+  const merged = await stored(page, 'cp-completed-tasks');
+  check('merging keeps the ticks from both sides and nothing else', merged['check-lvl1-triads'] === true && merged['check-lvl1-dyads'] === true && Object.keys(merged).length === 2 && (await page.evaluate(() => localStorage.getItem('cp-other'))) === null && (await level1()) === '67%', { merged, level1: await level1() });
+
+  await choose('{"app":"the-complete-pianist","version":1,"data":{"cp-completed-tasks":{"check-tech1-posture":true}}}');
+  await click(page, '[data-backup="replace"]');
+  const replaced = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('cp-'))));
+  check('replacing drops what the file does not hold', Object.keys(replaced).join() === 'cp-completed-tasks' && replaced['cp-completed-tasks'] === '{"check-tech1-posture":true}' && (await level1()) === '0%', replaced);
+
+  for (const bad of ['not json', '{"app":"something-else","version":1,"data":{}}']) await choose(bad);
+  check('a file that is not a backup changes nothing', (await text(page, '[data-backup-status]')) === 'That file is not a progress backup of this guide.' && (await stored(page, 'cp-completed-tasks'))['check-tech1-posture'] === true);
+
+  await click(page, '[data-backup="reset"]');
+  await click(page, '[data-backup="confirm-reset"]');
+  const left = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('cp-')));
+  check('reset deletes the saved progress and repaints', left.length === 0 && (await page.$eval('.po-overall-header .po-big-pct', (el) => el.textContent.trim())) === '0%', left);
+  check('backup runs without script errors', page.errors.length === 0, page.errors.join(' | '));
+  await page.close();
+
+  // ---------- Every page on a phone ----------
+  const routes = fs
+    .readdirSync(SITE, { recursive: true })
+    .filter((file) => path.basename(file) === 'index.html')
+    .map((file) => `/${path.dirname(file).split(path.sep).join('/')}/`.replace('/./', '/'))
+    .sort();
+  page = await open('/', {}, { width: 375, height: 740 });
+  const wide = [];
+  const stray = [];
+  const citeIds = new Set();
+  for (const route of routes) {
+    await page.goto(origin + route, { waitUntil: 'load' });
+    await sleep(100);
+    const seen = await page.evaluate(() => ({
+      // Against the width without the scrollbar, or a few pixels of overflow would hide behind it.
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      // A pin needs a column with an "alternatives" box to move the row to; without one it must be hidden.
+      stray: [...document.querySelectorAll('.resource-row-container .pin-btn')].filter((pin) => !pin.hidden && !pin.closest('.res-column-wrapper')?.querySelector('.alternatives-wrapper')).length,
+      cites: [...document.querySelectorAll('[id^="cite-"]')].map((link) => `${location.pathname}#${link.id}`),
+    }));
+    if (seen.overflow > 0) wide.push(`${route} +${seen.overflow}px`);
+    if (seen.stray) stray.push(route);
+    seen.cites.forEach((id) => citeIds.add(id));
+  }
+  check('no page scrolls sideways on a phone', routes.length > 20 && wide.length === 0, wide);
+  check('no pin is offered where there is nowhere to move the row', stray.length === 0, stray);
+  await page.goto(`${origin}/reference/library/`, { waitUntil: 'load' });
+  const lost = (await page.$$eval('.backlink-span a', (links) => links.map((a) => a.getAttribute('href')))).filter((href) => !citeIds.has(href));
+  check('every backlink in the library leads to a citation', citeIds.size > 0 && lost.length === 0, lost);
+  check('the pages run without script errors', page.errors.length === 0, page.errors.join(' | '));
+  const missing = await page.goto(`${origin}/no-such-page/`, { waitUntil: 'load' });
+  const ways = await page.$$eval('a', (links) => links.map((a) => a.textContent.trim()));
+  check('an unknown address offers a way back', missing.status() === 404 && ways.some((label) => label.startsWith('Go to the start page')), missing.status());
   await page.close();
 } catch (error) {
   check('test run completed', false, error.stack);

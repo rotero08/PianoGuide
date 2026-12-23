@@ -68,15 +68,19 @@ const {
   legend = false,
 } = Astro.props;
 
+// Only a whole number counts: a page can write any string here, and it goes into a style attribute.
+const columns = Number.isInteger(Number(cols)) && Number(cols) > 0 ? Number(cols) : undefined;
+
 const gridStyle = {
   gap,
-  gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${minWidth}, 1fr))`,
+  // `min()` lets a column shrink below `minWidth` on a screen narrower than that.
+  gridTemplateColumns: columns ? `repeat(${columns}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(min(${minWidth}, 100%), 1fr))`,
 };
 ---
 
-<div class:list={['grid-container', { 'cols-forced': !!cols }]} data-searchable={searchable || undefined}>
+<div class:list={['grid-container', { 'cols-forced': !!columns }]} data-searchable={searchable || undefined}>
   {legend && (
-    <div class="legend-row">
+    <div class="legend-row" data-pagefind-ignore>
       <span class="legend-chip">
         <span class="legend-dot mand"></span> Mandatory spine
       </span>
@@ -87,13 +91,14 @@ const gridStyle = {
   )}
 
   {searchable && (
-    <div class="filter-group">
-      <input type="text" class="input-filter" placeholder={placeholder} />
+    <div class="filter-group" data-pagefind-ignore>
+      <input type="search" class="input-filter" placeholder={placeholder} aria-label={placeholder.replace(/[.…]+$/, '')} autocomplete="off" />
       {filterOptions.length > 0 && (
-        <select class="select-filter">
+        <select class="select-filter" aria-label="Category" autocomplete="off">
           {filterOptions.map((option) => <option value={option.value}>{option.label}</option>)}
         </select>
       )}
+      <p class="grid-status" role="status"></p>
     </div>
   )}
 
@@ -151,31 +156,43 @@ const gridStyle = {
   }
   .input-filter {
     flex: 1;
-    min-width: 220px;
+    min-width: min(220px, 100%);
     padding: 0.7rem 1rem;
     background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--control-border);
     border-radius: 8px;
     color: var(--text-main);
     font-size: 0.9rem;
     font-family: inherit;
-    outline: none;
     transition: border-color 0.15s ease-in-out;
   }
   .input-filter:focus {
     border-color: var(--gold);
   }
+  .input-filter:focus-visible,
+  .select-filter:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+  .grid-status {
+    flex-basis: 100%;
+    margin: 0 !important;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .grid-status:empty {
+    position: absolute;
+  }
 
   .select-filter {
     padding: 0.7rem 1rem;
     background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--control-border);
     border-radius: 8px;
     color: var(--text-main);
     font-size: 0.82rem;
     font-family: 'JetBrains Mono', monospace;
     cursor: pointer;
-    outline: none;
     transition: border-color 0.15s ease-in-out;
     appearance: none;
     -webkit-appearance: none;
@@ -187,7 +204,7 @@ const gridStyle = {
     background-size: 1.1rem;
   }
   :root[data-theme="light"] .select-filter {
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a7420' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236A4E0F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   }
   .select-filter:focus,
   .select-filter:hover {

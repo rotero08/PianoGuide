@@ -31,7 +31,7 @@ Relaxed technique first, then sight-reading, level by level.
 
 ## What it is
 
-Self-taught players rarely stall for lack of effort. They stall because the advice they collect never forms a sequence. The Complete Pianist puts it in order: relaxed technique first, then sight-reading once the hands are calm, with the two growing side by side.
+Self-taught players often stall not for lack of effort, but because the advice they collect never forms a sequence. The Complete Pianist puts it in order: relaxed technique first, then sight-reading once the hands are calm, with the two growing side by side.
 
 It is a shortlist, not a catalogue. Each step names the few books, scores and videos that experienced players and teachers recommend most, says what to do with them, and tells you how to know when you are done.
 
@@ -39,29 +39,29 @@ It is a shortlist, not a catalogue. Each step names the few books, scores and vi
 
 ### Gives you a path
 
-Two technique stages, then Pre-Staff and Levels 0 to 7 of sight-reading. Every level sets a goal and pairs a technique column with a reading column. A harmony track (lead sheets, comping, jazz harmony) branches off along the way, and separate pages cover reading music, rhythm, keyboard geometry and playing by ear.
+Two technique stages, then Pre-Staff and Levels 0 to 7 of sight-reading. Every level sets a goal and pairs a technique column with a reading column. An optional harmony track (lead sheets, comping, jazz harmony) branches off along the way. Separate pages cover reading music, rhythm, keyboard geometry and playing by ear, and two short ones cover what to set up before you start and how to practise.
 
 <img src=".github/assets/level.png" alt="Level 1: its goal, then the technique and sight-reading columns with their resources">
 
 ### Keeps track of where you are
 
-Tick off tasks and resources as you finish them. Each level shows its percentage and the introduction shows the whole curriculum. Your progress is saved in your own browser, so there is no account to create.
+Tick off tasks and resources as you finish them. Each level shows its percentage and the introduction shows the whole path. Your progress is saved in your own browser, so there is no account to create, and you can export it to a file to keep a copy or to move to another browser.
 
 <img src=".github/assets/progress.png" alt="The progress dashboard: overall percentage and one bar per stage">
 
 ### Lets you check yourself, your way
 
-Every level ends with a checklist and benchmark pieces to sight-read. Choose the piece you want to be measured by, keep the others as alternatives, and swap in a different method book when the suggested one does not suit you.
+Every stage ends with a checklist, and Levels 1 to 6 add benchmark pieces to sight-read. Choose the piece you want to be measured by, keep the others as alternatives, and swap in a different method book when the suggested one does not suit you.
 
-<img src=".github/assets/checkpoint.png" width="640" alt="The Level 1 checkpoint: two of four tasks ticked, and a Haydn piece chosen as the benchmark">
+<img src=".github/assets/checkpoint.png" width="640" alt="The Level 1 checkpoint: two of three tasks ticked, and a Haydn piece chosen as the benchmark">
 
 ### Shows its sources
 
-Claims about how learning and the body work cite numbered studies, collected in the site's reference library along with the pages that rely on each one.
+Research claims cite numbered sources, collected in the site's reference library along with the pages that rely on each one. Advice from teachers and players is presented as theirs.
 
 ## Free
 
-The Complete Pianist is free and always will be: no account, no paywall. The resources it points to are labelled, so you can see which are free and which cost money.
+The Complete Pianist is free and always will be: no account, no paywall. Most of the resources it points to are marked, so you can see which are free and which cost money.
 
 ## Help improve it
 

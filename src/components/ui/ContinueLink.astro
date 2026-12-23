@@ -1,0 +1,48 @@
+---
+// src/components/ui/ContinueLink.astro
+// Internal building block (not for MDX): the way back to the last checklist page the reader was
+// on. Hidden until scripts/resume.ts (loaded on every page by overrides/Head.astro) finds one; the
+// same script adds the button to the home page.
+---
+
+<div class="continue-link not-content" data-continue data-pagefind-ignore hidden>
+  <a class="continue-button" href="/">Continue where you left off</a>
+  <p class="continue-next"></p>
+</div>
+
+<style>
+  .continue-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+    box-sizing: border-box;
+  }
+  .continue-link[hidden] {
+    display: none;
+  }
+  .continue-button {
+    padding: 0.5rem 1.1rem;
+    border-radius: 999px;
+    background: var(--gold);
+    color: var(--sl-color-black);
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
+  }
+  .continue-button:hover {
+    background: var(--gold-light);
+  }
+  .continue-next {
+    margin: 0;
+    min-width: 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -6,10 +6,12 @@
 // titles to the list, in the order they appear on the page.
 //
 // Which props count is declared on the components: `@outline <level>` in the prop's JSDoc
-// (see src/utils/outline.ts). Registered as `routeMiddleware` in astro.config.mjs.
+// (see src/utils/outline.ts). It also gives the 404 page its links. Registered as `routeMiddleware`
+// in astro.config.mjs.
 
 import { defineRouteMiddleware, type StarlightRouteData } from '@astrojs/starlight/route-data';
 import components from 'virtual:mdx-components';
+import { withoutCode } from './utils/mdx';
 import { sectionAnchor } from './utils/outline';
 
 type TocItem = NonNullable<StarlightRouteData['toc']>['items'][number];
@@ -22,7 +24,6 @@ const sections = new Map(
 // One pass over the page source finds both kinds of entry in document order: a Markdown heading
 // line, or the opening tag of a section component (quoted values may contain `>`).
 const ENTRY = new RegExp(`^[ \\t]*#{1,6}[ \\t]+\\S|<(${[...sections.keys()].join('|') || '(?!)'})\\b((?:"[^"]*"|'[^']*'|\\{[^}]*\\}|[^>"'{])*)>`, 'gm');
-const FENCED_CODE = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm;
 
 /** A JSX string attribute as the component receives it: MDX decodes character references in it. */
 const NAMED: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
@@ -38,12 +39,22 @@ function place(items: TocItem[], item: TocItem): void {
 
 export const onRequest = defineRouteMiddleware((context) => {
   const { toc, headings, entry } = context.locals.starlightRoute;
+
+  // The 404 page Starlight makes up offers no way on. (A docs/404.md would replace these.)
+  const actions = entry.id === '404' ? entry.data.hero?.actions : undefined;
+  if (actions && !actions.length) {
+    actions.push(
+      { text: 'Go to the start page', link: '/', variant: 'primary' },
+      { text: 'Read the introduction', link: '/foundations/introduction/', variant: 'secondary' },
+    );
+  }
+
   const overview = toc?.items[0];
   if (!toc || !overview || !entry.body || !sections.size) return;
 
   const found: { depth: number; slug: string; text: string }[] = [];
   let markdownHeadings = 0;
-  for (const [, tag, attributes = ''] of entry.body.replace(FENCED_CODE, '').matchAll(ENTRY)) {
+  for (const [, tag, attributes = ''] of withoutCode(entry.body).matchAll(ENTRY)) {
     if (!tag) {
       // The nth heading line is the nth heading Astro compiled; take its text and anchor from there.
       const heading = headings[markdownHeadings++];

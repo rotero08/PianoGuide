@@ -44,10 +44,11 @@ const taskIds = (await getContentIndex()).tasks[trackId] ?? [];
       <h2 class="vh-title-text" id={sectionAnchor(title)}>{title}</h2>
       <div class="vh-right-content">
         {levelInfo && <span class="vh-level-badge">{levelInfo}</span>}
-        <div class="vh-progress-bar-wrapper" data-progress-tasks={taskIds.join(' ')}>
+        <div class="vh-progress-bar-wrapper" data-progress-tasks={taskIds.join(' ')} data-pagefind-ignore>
           <div class="vh-bar-bg">
             <div class="vh-bar-fg" data-progress-bar></div>
           </div>
+          <span class="sr-only">Checklist done:</span>
           <span class="vh-pct-label" data-progress-label>0%</span>
         </div>
       </div>
@@ -141,12 +142,10 @@ const taskIds = (await getContentIndex()).tasks[trackId] ?? [];
   .vh-bar-bg {
     flex-grow: 1 !important;
     height: 6px !important;
-    background-color: rgba(255, 255, 255, 0.1) !important;
+    background-color: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--control-border);
     border-radius: 999px !important;
     overflow: hidden !important;
-  }
-  :root[data-theme="light"] .vh-bar-bg {
-    background-color: rgba(0, 0, 0, 0.08) !important;
   }
 
   .vh-bar-fg {

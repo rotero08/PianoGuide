@@ -1,6 +1,8 @@
 ---
 // src/components/UnlockBanner.astro
 import Icon from './Icon.astro';
+import { getContentIndex } from '../utils/contentIndex';
+import { isExternal, linkTarget, safeUrl, textArrows } from '../utils/links';
 
 /**
  * A dashed rose banner announcing that an optional branch of the curriculum has unlocked,
@@ -20,13 +22,17 @@ export interface Props {
   /** URL or site path the button leads to. */
   link: string;
   /**
-   * Label of the button.
-   * @default "Open Lead Sheets →"
+   * Label of the button. Left empty it names the page it leads to, e.g. "Open Lead Sheets →".
    */
   buttonText?: string;
 }
 
-const { title = 'Optional Branch Unlocked', link, buttonText = 'Open Lead Sheets →' } = Astro.props;
+const { title = 'Optional Branch Unlocked', link, buttonText } = Astro.props;
+const href = safeUrl(link);
+const external = !!href && isExternal(href);
+/** The title of the page of this guide the link leads to, whatever anchor it carries. */
+const page = href && !external ? (await getContentIndex()).pageTitles[href.split(/[?#]/)[0].replace(/\/?$/, '/')] : undefined;
+const label = textArrows(buttonText || (page ? `Open ${page} →` : external ? 'Open ↗' : 'Open →'));
 ---
 
 <div class="unlock-banner-container">
@@ -39,7 +45,7 @@ const { title = 'Optional Branch Unlocked', link, buttonText = 'Open Lead Sheets
   <div class="unlock-markdown-content">
     <slot />
   </div>
-  <a href={link} class="unlock-action-btn btn-pill">{buttonText}</a>
+  {href && <a href={href} {...linkTarget(href)} class="unlock-action-btn btn-pill" data-pagefind-ignore>{label}</a>}
 </div>
 
 <style>

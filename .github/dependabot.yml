@@ -1,0 +1,32 @@
+# Weekly pull requests for dependency and GitHub Actions updates.
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # `update-types` holds back version updates only; security updates are still offered.
+    ignore:
+      # The majors CLAUDE.md holds back.
+      - dependency-name: astro
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@astrojs/cloudflare'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@astrojs/react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@astrojs/starlight'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # integrations/content-guard.mjs must read pages with the same parsers as the build.
+      - dependency-name: '@mdx-js/mdx'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'remark-*'
+        update-types: ['version-update:semver-major']
+      # Pinned to the version astro itself depends on; change the two together.
+      - dependency-name: '@astrojs/markdown-remark'
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
