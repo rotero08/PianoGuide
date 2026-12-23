@@ -1,27 +1,39 @@
 ---
 // src/components/CurriculumProgress.astro
 import { getContentIndex } from '../utils/contentIndex';
+import ContinueLink from './ui/ContinueLink.astro';
+import ProgressBackup from './ui/ProgressBackup.astro';
 
 /**
- * The headline "Overall Curriculum Progress" figure and bar: the share of every `<Task>` in the
- * whole guide that the reader has ticked off. Pair it with a grid of `<ProgressCard>`s.
+ * The headline "Overall Curriculum Progress" figure and bar: the share of the main path's
+ * `<Task>`s that the reader has ticked off (pages of the optional harmony branch are not counted).
+ * It also offers a link back to the last checklist page visited, and export, import and reset of
+ * the saved progress. Pair it with a grid of `<ProgressCard>`s. Use at most once per page.
  *
  * @example
  * <CurriculumProgress />
  */
 export interface Props {}
 
-const allTaskIds = Object.values((await getContentIndex()).tasks).flat();
+const { tasks, trackPages } = await getContentIndex();
+const counted = Object.keys(tasks).filter((trackId) => !trackPages[trackId]?.optional);
+const taskIds = counted.flatMap((trackId) => tasks[trackId]);
+const hasOptional = counted.length < Object.keys(tasks).length;
 ---
 
 <div class="progress-overview-container">
-  <div class="po-overall-header" data-progress-tasks={allTaskIds.join(' ')}>
+  <ContinueLink />
+
+  <div class="po-overall-header" data-progress-tasks={taskIds.join(' ')} data-pagefind-ignore>
     <div class="po-big-pct" data-progress-label>0%</div>
     <div class="po-cap-label">Overall Curriculum Progress</div>
     <div class="po-overall-bar-bg">
       <div class="po-overall-bar-fg" data-progress-bar></div>
     </div>
+    {hasOptional && <div class="po-cap-note">The optional harmony branch is not counted.</div>}
   </div>
+
+  <ProgressBackup />
 </div>
 
 <script>
@@ -65,9 +77,15 @@ const allTaskIds = Object.values((await getContentIndex()).tasks).flat();
     letter-spacing: 0.05em !important;
   }
 
+  .po-cap-note {
+    margin: 0 !important;
+    font-size: 0.8rem !important;
+    color: var(--text-muted) !important;
+  }
+
   .po-overall-bar-bg {
     height: 8px !important;
-    background: rgba(128, 128, 128, 0.2) !important;
+    box-shadow: inset 0 0 0 1px var(--control-border);
     border-radius: 4px !important;
     overflow: hidden !important;
     width: 100% !important;

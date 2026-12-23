@@ -8,6 +8,7 @@
 // GitHub: someone with write access to the repository commits directly, anyone else is taken
 // through forking it and opening a pull request.
 import { collection, config, fields, singleton } from '@keystatic/core';
+import { fieldPattern } from './integrations/content-rules.mjs';
 import { GITHUB_REPO, SECTIONS } from './site.config.mjs';
 import { usesGitHub } from './src/keystatic/admin';
 import { BrandMark } from './src/keystatic/brand';
@@ -20,7 +21,10 @@ import { guideField } from './src/keystatic/guide';
  */
 const previewUrl = (page: string) => `/api/preview?branch={branch}&to=${page}`;
 
-const description = fields.text({ label: 'Description', description: 'One sentence, shown in search results and link previews.', multiline: true });
+/** Starlight writes titles and the like into the page as HTML, so the text fields refuse tags. */
+const plainText = { pattern: fieldPattern('title') };
+
+const description = fields.text({ label: 'Description', description: 'One sentence, shown in search results and link previews.', multiline: true, validation: plainText });
 
 /** One sidebar section: the .mdx files directly inside src/content/docs/<directory>/. */
 function section(label: string, directory: string) {
@@ -34,18 +38,18 @@ function section(label: string, directory: string) {
     previewUrl: previewUrl(`/${directory}/{slug}/`),
     schema: {
       title: fields.slug({
-        name: { label: 'Title', validation: { isRequired: true } },
+        name: { label: 'Title', validation: { isRequired: true, ...plainText } },
         slug: { label: 'File name', description: 'The last part of the page address. Changing it changes the URL.' },
       }),
       description,
       sidebar: fields.object(
         {
           order: fields.integer({ label: 'Position', description: 'Lower numbers come first within the section. Leave empty to place the page after the numbered ones.' }),
-          label: fields.text({ label: 'Label', description: 'Shown in the sidebar instead of the title. Leave empty to use the title.' }),
+          label: fields.text({ label: 'Label', description: 'Shown in the sidebar instead of the title. Leave empty to use the title.', validation: plainText }),
         },
         { label: 'Sidebar' },
       ),
-      content: pageContent(),
+      content: pageContent(directory),
     },
   });
 }
@@ -75,24 +79,24 @@ export default config({
       entryLayout: 'content',
       previewUrl: previewUrl('/'),
       schema: {
-        title: fields.text({ label: 'Title', validation: { isRequired: true } }),
+        title: fields.text({ label: 'Title', validation: { isRequired: true, ...plainText } }),
         description,
         tableOfContents: omitDefault(fields.checkbox({ label: 'Show the "On this page" sidebar', defaultValue: true }), true),
         hero: fields.object(
           {
-            tagline: fields.text({ label: 'Tagline', description: 'The line under the big title.' }),
+            tagline: fields.text({ label: 'Tagline', description: 'The line under the big title.', validation: plainText }),
             actions: fields.array(
               fields.object({
-                text: fields.text({ label: 'Button text', validation: { isRequired: true } }),
-                link: fields.text({ label: 'Link', description: 'A site path such as /foundations/introduction/ or a full URL.', validation: { isRequired: true } }),
-                icon: fields.text({ label: 'Icon', description: 'Name of a Starlight icon, for example right-arrow.' }),
+                text: fields.text({ label: 'Button text', validation: { isRequired: true, ...plainText } }),
+                link: fields.text({ label: 'Link', description: 'A site path such as /foundations/introduction/ or a full URL.', validation: { isRequired: true, pattern: fieldPattern('link') } }),
+                icon: fields.text({ label: 'Icon', description: 'Name of a Starlight icon, for example right-arrow.', validation: plainText }),
               }),
               { label: 'Buttons', itemLabel: (props) => props.fields.text.value },
             ),
           },
           { label: 'Hero banner' },
         ),
-        content: pageContent(),
+        content: pageContent('home'),
       },
     }),
   },

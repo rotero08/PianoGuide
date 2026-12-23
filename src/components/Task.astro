@@ -1,6 +1,7 @@
 ---
 // src/components/Task.astro
 import Icon from './Icon.astro';
+import { isExternal, linkTarget, safeUrl, textArrows } from '../utils/links';
 
 /**
  * One row of a level's checklist: a round checkbox, the task text, and an optional link button.
@@ -32,39 +33,45 @@ export interface Props {
    */
   tag?: 'daily' | 'weekly' | 'monthly' | 'check' | 'prereq' | 'none';
   /**
-   * URL or site path of the material for this task. Adds a small button at the end of the row.
+   * URL or site path of the material for this task. Adds a small button at the end of the row;
+   * other sites open in a new tab.
    * @example link="/harmony/lead-sheets/"
    */
   link?: string;
   /**
-   * Label of the `link` button. Convention: `go →` for pages of this site, `open ↗` for external sites.
+   * Label of the `link` button. Left empty it reads `go →` for a page of this guide and
+   * `open ↗` for another site.
    * @default "go →"
    */
   linkText?: string;
 }
 
-const { id, tag = 'none', link, linkText = 'go →' } = Astro.props;
+const { id, tag = 'none', link, linkText } = Astro.props;
 const tagLabel = tag[0].toUpperCase() + tag.slice(1);
+const href = safeUrl(link);
+const linkLabel = textArrows(linkText || (href && isExternal(href) ? 'open ↗' : 'go →'));
+/** The checkbox is named by the task itself, so that no two are alike. */
+const textId = `${id}-text`;
+const tagId = tag !== 'none' ? `${id}-tag` : undefined;
 ---
 
 <div class="task-row-container">
   <div class="task-interactive-left">
     <div class="task-checkbox-wrapper">
-      <input type="checkbox" id={id} class="task-checkbox-input" />
-      <label for={id} class="task-checkbox-label">
-        <span class="sr-only">Mark task as complete</span>
+      <input type="checkbox" id={id} class="task-checkbox-input" autocomplete="off" aria-labelledby={[tagId, textId].filter(Boolean).join(' ')} />
+      <label for={id} class="task-checkbox-label" aria-hidden="true">
         <Icon name="check" class="checkmark-svg" strokeWidth={3} />
       </label>
     </div>
 
-    {tag !== 'none' && <span class:list={['task-tag-badge', `tag-${tag}`]}>{tagLabel}</span>}
+    {tag !== 'none' && <span id={tagId} class:list={['task-tag-badge', `tag-${tag}`]}>{tagLabel}</span>}
 
-    <div class="task-body-content">
+    <div class="task-body-content" id={textId}>
       <slot />
     </div>
   </div>
 
-  {link && <a href={link} class="task-nav-btn">{linkText}</a>}
+  {href && <a href={href} {...linkTarget(href)} class="task-nav-btn" aria-describedby={textId} data-pagefind-ignore>{linkLabel}</a>}
 </div>
 
 <script>
@@ -72,18 +79,6 @@ const tagLabel = tag[0].toUpperCase() + tag.slice(1);
 </script>
 
 <style>
-  .sr-only {
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
-    white-space: nowrap !important;
-    border-width: 0 !important;
-  }
-
   .task-row-container {
     display: flex !important;
     align-items: center !important;
@@ -108,15 +103,20 @@ const tagLabel = tag[0].toUpperCase() + tag.slice(1);
 
   .task-checkbox-wrapper {
     position: relative !important;
+    margin: 0 !important;
     width: 20px !important;
     height: 20px !important;
     flex-shrink: 0 !important;
   }
 
+  /* Invisible and larger than the circle drawn under it, so that it is easy to hit. */
   .task-checkbox-input {
     opacity: 0 !important;
     position: absolute !important;
-    inset: 0 !important;
+    top: -8px !important;
+    left: -8px !important;
+    width: 36px !important;
+    height: 36px !important;
     margin: 0 !important;
     cursor: pointer !important;
     z-index: 2 !important;
@@ -125,7 +125,8 @@ const tagLabel = tag[0].toUpperCase() + tag.slice(1);
   .task-checkbox-label {
     position: absolute !important;
     inset: 0 !important;
-    border: 2px solid rgba(128, 128, 128, 0.2) !important;
+    border: 2px solid var(--control-border) !important;
+    margin: 0 !important;
     border-radius: 50% !important;
     background-color: transparent !important;
     display: flex !important;
@@ -138,6 +139,10 @@ const tagLabel = tag[0].toUpperCase() + tag.slice(1);
 
   .task-checkbox-input:hover + .task-checkbox-label {
     border-color: var(--gold) !important;
+  }
+  .task-checkbox-input:focus-visible + .task-checkbox-label {
+    outline: 2px solid var(--gold) !important;
+    outline-offset: 2px !important;
   }
   .task-checkbox-input:checked + .task-checkbox-label {
     background-color: var(--gold) !important;
@@ -186,11 +191,13 @@ const tagLabel = tag[0].toUpperCase() + tag.slice(1);
     color: var(--badge-imslp) !important;
   }
   .tag-prereq {
-    background-color: rgba(30, 41, 59, 0.4) !important;
+    /* A neutral tint that follows the theme. */
+    background-color: color-mix(in srgb, var(--text-main) 10%, transparent) !important;
     color: var(--text-muted) !important;
   }
 
   .task-body-content {
+    margin: 0 !important;
     font-size: 0.92rem !important;
     line-height: 1.45 !important;
     color: var(--text-muted) !important;
@@ -202,10 +209,13 @@ const tagLabel = tag[0].toUpperCase() + tag.slice(1);
     font-weight: 700 !important;
   }
 
+  /* Struck through but not faded: a finished task must stay readable. */
   .task-interactive-left:has(.task-checkbox-input:checked) .task-body-content {
     text-decoration: line-through !important;
     text-decoration-color: var(--text-faint) !important;
-    opacity: 0.55 !important;
+  }
+  .task-interactive-left:has(.task-checkbox-input:checked) .task-body-content :global(strong) {
+    color: var(--text-muted) !important;
   }
 
   .task-nav-btn {
@@ -232,5 +242,28 @@ const tagLabel = tag[0].toUpperCase() + tag.slice(1);
   }
   :root[data-theme="light"] .task-nav-btn:hover {
     color: var(--sl-color-white) !important;
+  }
+
+  /* On a phone the text gets the full width: tag above it, button below. */
+  @media (max-width: 37.5rem) {
+    .task-row-container {
+      display: grid !important;
+      grid-template-columns: 20px minmax(0, 1fr);
+      align-items: start !important;
+      gap: 0.4rem 0.85rem !important;
+    }
+    .task-interactive-left {
+      display: contents !important;
+    }
+    .task-checkbox-wrapper {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .task-tag-badge,
+    .task-body-content,
+    .task-nav-btn {
+      grid-column: 2;
+      justify-self: start;
+    }
   }
 </style>

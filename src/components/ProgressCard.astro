@@ -3,8 +3,9 @@
 import { getContentIndex } from '../utils/contentIndex';
 
 /**
- * A compact card with the live completion percentage and progress bar of one track. Works on
- * any page: the track's task list comes from the build, the ticks from the reader's browser.
+ * A compact card with the live completion percentage and progress bar of one track, linking to the
+ * page that holds the track's checklist (its `<VerificationBox>`). Works on any page: the task
+ * list comes from the build, the ticks from the reader's browser.
  *
  * @example
  * <ProgressCard trackId="lvl1" title="Level 1: Intervals & Chords" />
@@ -20,18 +21,21 @@ export interface Props {
 }
 
 const { trackId, title } = Astro.props;
-const taskIds = (await getContentIndex()).tasks[trackId] ?? [];
+const { tasks, trackPages } = await getContentIndex();
+const taskIds = tasks[trackId] ?? [];
+const page = trackPages[trackId]?.url;
+const Card = page ? 'a' : 'div';
 ---
 
-<div class="po-row" data-progress-tasks={taskIds.join(' ')}>
-  <div class="po-top">
+<Card class="po-row" href={page} data-progress-tasks={taskIds.join(' ')} data-pagefind-ignore>
+  <span class="po-top">
     <span class="po-name">{title}</span>
     <span class="po-pct" data-progress-label>0%</span>
-  </div>
-  <div class="po-bar-bg">
-    <div class="po-bar-fg" data-progress-bar></div>
-  </div>
-</div>
+  </span>
+  <span class="po-bar-bg">
+    <span class="po-bar-fg" data-progress-bar></span>
+  </span>
+</Card>
 
 <script>
   import '../scripts/progress';
@@ -39,6 +43,9 @@ const taskIds = (await getContentIndex()).tasks[trackId] ?? [];
 
 <style>
   .po-row {
+    display: block !important;
+    text-decoration: none !important;
+    color: inherit !important;
     background: var(--bg-card) !important;
     border: 1px solid var(--border-color) !important;
     border-radius: 8px !important;
@@ -47,9 +54,13 @@ const taskIds = (await getContentIndex()).tasks[trackId] ?? [];
     transition: transform 0.15s ease, border-color 0.15s ease !important;
     width: 100% !important;
   }
-  .po-row:hover {
+  a.po-row:hover {
     transform: translateY(-1px) !important;
     border-color: var(--gold) !important;
+  }
+  a.po-row:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
   }
 
   .po-top {
@@ -65,9 +76,8 @@ const taskIds = (await getContentIndex()).tasks[trackId] ?? [];
     color: var(--text-main) !important;
     font-weight: 500 !important;
     font-size: 0.86rem !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 
   .po-pct {
@@ -79,14 +89,16 @@ const taskIds = (await getContentIndex()).tasks[trackId] ?? [];
   }
 
   .po-bar-bg {
+    display: block !important;
     height: 5px !important;
-    background: rgba(128, 128, 128, 0.2) !important;
+    box-shadow: inset 0 0 0 1px var(--control-border);
     border-radius: 3px !important;
     overflow: hidden !important;
     width: 100% !important;
   }
 
   .po-bar-fg {
+    display: block !important;
     height: 100% !important;
     width: 0%;
     background: var(--gold) !important;

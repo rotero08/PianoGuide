@@ -1,6 +1,7 @@
 ---
 // src/components/Bibliography.astro
 import { getContentIndex } from '../utils/contentIndex';
+import { escapeHtml } from '../utils/html';
 
 /**
  * The numbered academic bibliography. Write one list item per source, each starting with a
@@ -23,15 +24,15 @@ function backlinksFor(slug: string): string {
   if (cites.length === 0) return '';
   const links =
     cites.length === 1
-      ? `<a href="${cites[0].url}" class="backlink-arrow" title="Back to citation">^</a> `
+      ? `<a href="${escapeHtml(cites[0].url)}" class="backlink-arrow" title="Back to citation">^</a> `
       : '<span class="backlink-arrow-text">^</span> ' +
         cites
           .map(({ url }, i) => {
             const letter = String.fromCharCode(97 + i);
-            return `<a href="${url}" class="backlink-letter" title="Back to citation ${letter}">${letter}</a> `;
+            return `<a href="${escapeHtml(url)}" class="backlink-letter" title="Back to citation ${letter}">${letter}</a> `;
           })
           .join('');
-  return `<span class="backlink-span">${links}</span>`;
+  return `<span class="backlink-span" data-pagefind-ignore>${links}</span>`;
 }
 
 const list = (await Astro.slots.render('default')).replace(/<li>\s*#ref-(\d+)\s*/g, (item, num) => {
@@ -116,11 +117,13 @@ const list = (await Astro.slots.render('default')).replace(/<li>\s*#ref-(\d+)\s*
     color: var(--gold) !important;
     text-decoration: none !important;
     transition: color 0.15s ease !important;
+    /* Room to hit a single letter with a finger. */
+    display: inline-block;
+    padding: 0.15rem 0.35rem;
   }
 
   .bibliography-container :global(.backlink-arrow-text) {
-    color: var(--sl-color-gray-1) !important;
-    opacity: 0.45;
+    color: var(--text-muted) !important;
   }
 
   .bibliography-container :global(.backlink-arrow:hover),
@@ -144,5 +147,11 @@ const list = (await Astro.slots.render('default')).replace(/<li>\s*#ref-(\d+)\s*
 
   .bibliography-container :global(li:target) {
     animation: target-flash 2.5s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bibliography-container :global(li:target) {
+      animation: none;
+      background-color: var(--sl-color-accent-low);
+    }
   }
 </style>

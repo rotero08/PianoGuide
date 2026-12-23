@@ -31,23 +31,35 @@ const BLOCK_TAGS = new Set(['P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'DIV'
 
 /** Scrolls to the element named by the URL hash and flashes its enclosing block (see custom.css). */
 function flashTarget(): void {
-  const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  let id = location.hash.slice(1);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // A stray `%` in the address: take the hash as written.
+  }
+  const target = id ? document.getElementById(id) : null;
   if (!target) return;
 
   let block: HTMLElement = target;
   while (block.parentElement && !BLOCK_TAGS.has(block.tagName)) block = block.parentElement;
 
-  block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  block.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
   block.classList.remove('citation-flash');
   void block.offsetWidth; // restart the animation when the same target is hit twice
   block.classList.add('citation-flash');
-  block.addEventListener('animationend', () => block.classList.remove('citation-flash'), { once: true });
+  const clear = () => block.classList.remove('citation-flash');
+  // Without motion the highlight does not animate (custom.css), so it is timed instead.
+  if (still) setTimeout(clear, 2500);
+  else block.addEventListener('animationend', clear, { once: true });
 
   // Move keyboard focus to the target without leaving a focus ring behind.
-  target.focus();
+  target.focus({ preventScroll: true });
   setTimeout(() => target.blur(), 100);
 }
 
 linkCitations();
-flashTarget();
+// A reload or the Back button brings back the reader's own scroll position: leave it alone.
+const [arrival] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+if (!arrival || arrival.type === 'navigate') flashTarget();
 window.addEventListener('hashchange', flashTarget);

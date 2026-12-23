@@ -33,6 +33,16 @@ export const KEYSTATIC_GITHUB_APP_SLUG = 'the-complete-pianist-editor';
 export const WORKERS_DEV_HOST = 'piano-guide.delfost.workers.dev';
 
 /**
+ * Components from packages that content pages may use besides our own: Starlight's cards, on the
+ * home page (`Card` there would clash with ours). `props` are the ones a page may set; their
+ * editing forms are in src/keystatic/components.ts.
+ */
+export const PACKAGE_COMPONENTS = {
+	StarlightCard: { from: '@astrojs/starlight/components', name: 'Card', props: ['title', 'icon'] },
+	CardGrid: { from: '@astrojs/starlight/components', name: 'CardGrid', props: ['stagger'] },
+};
+
+/**
  * The sidebar sections, in order. Each one is a folder of `src/content/docs/`, a group in the
  * sidebar and a Keystatic collection of the same name, so adding a section is: create the folder
  * and add a line here.

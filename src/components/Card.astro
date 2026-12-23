@@ -2,6 +2,7 @@
 // src/components/Card.astro
 import Icon from './Icon.astro';
 import type { IconChoice } from './icons';
+import { isExternal, linkTarget, plainLabel, safeUrl, textArrows } from '../utils/links';
 
 /**
  * A boxed content tile with an optional icon, badge, stat number and call-to-action button.
@@ -40,12 +41,14 @@ export interface Props {
    */
   icon?: IconChoice;
   /**
-   * URL or site path. When set, a full-width button linking to it is added at the bottom (opens in a new tab).
+   * URL or site path. When set, a full-width button linking to it is added at the bottom. Other
+   * sites open in a new tab, pages of this guide in the same one.
    * @example link="/curriculum/pre-staff/"
    */
   link?: string;
   /**
-   * Label of the `link` button.
+   * Label of the `link` button. Left empty it reads "Open ↗" for another site and "Open →" for a
+   * page of this guide.
    * @default "Open ↗"
    */
   buttonText?: string;
@@ -78,12 +81,17 @@ const {
   accentColor = 'gold',
   icon = 'none',
   link,
-  buttonText = 'Open ↗',
+  buttonText,
   category,
   isStat = false,
   badge,
   variant = 'card',
 } = Astro.props;
+
+const href = safeUrl(link);
+const openLabel = textArrows(buttonText || (href && !isExternal(href) ? 'Open →' : 'Open ↗'));
+/** A figure such as "20" is not a section of the page. */
+const Title = isStat ? 'p' : 'h3';
 ---
 
 {variant === 'card' ? (
@@ -100,7 +108,7 @@ const {
             <Icon name={icon} class="card-svg" />
           </span>
         )}
-        <h4 class:list={['card-title', { 'card-title-stat': isStat }]}>{title}</h4>
+        <Title class:list={['card-title', { 'card-title-stat': isStat }]}>{title}</Title>
       </div>
     )}
 
@@ -108,9 +116,9 @@ const {
       <slot />
     </div>
 
-    {link && (
-      <a href={link} target="_blank" rel="noopener" class="btn-link">
-        {buttonText}
+    {href && (
+      <a href={href} {...linkTarget(href)} class="btn-link" aria-label={title ? `${plainLabel(openLabel)}: ${title}` : undefined} data-pagefind-ignore>
+        {openLabel}
       </a>
     )}
   </div>
@@ -135,7 +143,8 @@ const {
     height: 100% !important;
     position: relative !important;
   }
-  .unified-card:hover {
+  /* Only cards that lead somewhere react to the pointer. */
+  .unified-card:has(> .btn-link):hover {
     transform: translateY(-2px);
     border-color: var(--gold);
     box-shadow: 0 4px 20px -2px rgba(var(--gold-rgb), 0.05);
@@ -204,7 +213,8 @@ const {
     width: 26px !important;
     height: 26px !important;
   }
-  .card-title {
+  /* As specific as it is so that a box around the card does not restyle its heading. */
+  .unified-card .card-title {
     font-family: 'Playfair Display', serif !important;
     font-size: 1.1rem !important;
     color: var(--text-main) !important;
@@ -212,7 +222,7 @@ const {
     font-weight: 700 !important;
     line-height: 1.3 !important;
   }
-  .card-title-stat {
+  .unified-card .card-title-stat {
     font-size: 2.5rem !important;
     color: var(--gold) !important;
     line-height: 1 !important;
@@ -231,6 +241,9 @@ const {
     font-size: inherit !important;
     line-height: inherit !important;
     color: inherit !important;
+  }
+  .card-content :global(p + p) {
+    margin-top: 0.5rem !important;
   }
   .card-content :global(ul) {
     margin: 0.5rem 0 0.5rem 1.2rem !important;

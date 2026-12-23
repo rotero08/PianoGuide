@@ -3,8 +3,9 @@
 import Icon from './Icon.astro';
 
 /**
- * A dashed gold, collapsible note (open by default) that explains how to use a level's
- * benchmarks. Normally the first child of a `<VerificationBox>`.
+ * A dashed gold, collapsible note that explains how to use a level's benchmarks. It is open until
+ * the reader folds it, and then stays folded on every level. Normally the first child of a
+ * `<VerificationBox>`.
  *
  * @example
  * <BenchmarkGuide title="How to use these benchmarks & calibrate difficulty">
@@ -22,12 +23,16 @@ const { title } = Astro.props;
 <details class="benchmark-dashed-callout" open>
   <summary class="benchmark-guide-header">
     <Icon name="chevron-right" class="benchmark-chev" strokeWidth={2.5} />
-    <h4>{title}</h4>
+    <h3>{title}</h3>
   </summary>
   <div class="benchmark-guide-content">
     <slot />
   </div>
 </details>
+
+<script>
+  import '../scripts/guide';
+</script>
 
 <style>
   .benchmark-dashed-callout {
@@ -40,7 +45,7 @@ const { title } = Astro.props;
     display: block !important;
   }
   :root[data-theme="light"] .benchmark-dashed-callout {
-    background: linear-gradient(135deg, rgba(154, 116, 32, 0.02) 0%, rgba(244, 239, 231, 0.2) 100%) !important;
+    background: linear-gradient(135deg, rgba(var(--gold-rgb), 0.02) 0%, rgba(244, 239, 231, 0.2) 100%) !important;
   }
 
   .benchmark-guide-header {
@@ -54,7 +59,8 @@ const { title } = Astro.props;
     width: fit-content !important;
   }
 
-  .benchmark-dashed-callout h4 {
+  /* As specific as it is so that the box it sits in does not restyle it as one of its own headings. */
+  .benchmark-dashed-callout .benchmark-guide-header h3 {
     font-family: 'Space Grotesk', sans-serif !important;
     font-size: 0.95rem !important;
     font-weight: 700 !important;
@@ -86,5 +92,8 @@ const { title } = Astro.props;
     font-size: inherit !important;
     line-height: inherit !important;
     color: inherit !important;
+  }
+  .benchmark-guide-content :global(:is(p, ul, ol) + :is(p, ul, ol)) {
+    margin-top: 0.75rem !important;
   }
 </style>

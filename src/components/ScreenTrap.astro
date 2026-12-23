@@ -55,6 +55,9 @@ export interface Props {}
     color: var(--text-muted) !important;
     margin: 0 !important;
   }
+  .screen-trap :global(:is(p, ul, ol) + :is(p, ul, ol)) {
+    margin-top: 0.6rem !important;
+  }
   .screen-trap :global(strong) {
     color: var(--text-main) !important;
   }

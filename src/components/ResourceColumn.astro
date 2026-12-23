@@ -1,6 +1,8 @@
 ---
 // src/components/ResourceColumn.astro
 import Icon from './Icon.astro';
+import { escapeHtml } from '../utils/html';
+import { linkTarget, safeUrl } from '../utils/links';
 import { sectionAnchor } from '../utils/outline';
 
 /**
@@ -38,21 +40,41 @@ export interface Props {
 
 const { id, title, subtitle, accentColor = 'gold' } = Astro.props;
 
-// The subtitle arrives as a plain attribute string, so its [text](url) links are converted here.
-const subtitleHtml = subtitle?.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+/** `[text](url)`; the address may contain one level of brackets, as some wiki addresses do. */
+const LINK = /\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
+
+/**
+ * The subtitle arrives as a plain attribute string, so its links are converted here. Everything
+ * else is escaped, and a link to anything but a page or a web address stays as typed.
+ */
+function subtitleToHtml(text: string): string {
+  let html = '';
+  let end = 0;
+  for (const match of text.matchAll(LINK)) {
+    const [whole, label, url] = match;
+    const href = safeUrl(url);
+    if (!href) continue;
+    const newTab = 'target' in linkTarget(href) ? ' target="_blank" rel="noopener"' : '';
+    html += `${escapeHtml(text.slice(end, match.index))}<a href="${escapeHtml(href)}"${newTab}>${escapeHtml(label)}</a>`;
+    end = match.index + whole.length;
+  }
+  return html + escapeHtml(text.slice(end));
+}
+
+const subtitleHtml = subtitle && subtitleToHtml(subtitle);
 ---
 
 <div class:list={['res-column-wrapper', id, accentColor]} id={id}>
   <div class="res-column-header">
     <div class="res-title-box">
       <Icon name={id === 'technique' ? 'hand' : 'eye'} class="col-header-svg" strokeWidth={1.8} />
-      <h3 id={sectionAnchor(title)}>{title}</h3>
-      {id === 'reading' && <span class="res-reading-tag-meta">THE EYES · HANDS-TOGETHER</span>}
+      <h2 id={sectionAnchor(title)}>{title}</h2>
+      {id === 'reading' && <span class="res-reading-tag-meta" data-pagefind-ignore>THE EYES · HANDS-TOGETHER</span>}
     </div>
 
     {subtitleHtml && <p class="res-column-subtitle" set:html={subtitleHtml} />}
 
-    <div class="column-track-progress">
+    <div class="column-track-progress" data-pagefind-ignore>
       <div class="ct-progress-bar-bg">
         <div class="ct-progress-bar-fg" data-progress-bar></div>
       </div>
@@ -92,7 +114,7 @@ const subtitleHtml = subtitle?.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2"
     margin-bottom: 0.45rem !important;
     flex-wrap: wrap !important;
   }
-  .res-title-box h3 {
+  .res-title-box h2 {
     margin: 0 !important;
     font-family: 'Space Grotesk', sans-serif !important;
     font-size: 1.15rem !important;
@@ -134,7 +156,7 @@ const subtitleHtml = subtitle?.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2"
   .ct-progress-bar-bg {
     width: 60px !important;
     height: 5px !important;
-    background-color: rgba(128, 128, 128, 0.2) !important;
+    box-shadow: inset 0 0 0 1px var(--control-border);
     border-radius: 3px !important;
     overflow: hidden !important;
     flex-shrink: 0 !important;

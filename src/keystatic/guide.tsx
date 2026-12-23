@@ -58,11 +58,13 @@ function Saving() {
           copy. From then on your saves go to your copy, and you propose them with a pull request:
           <ol>
             <li>
-              Open the branch menu at the top left and choose <b>New branch…</b>. Give it a short name such as <code>fix-level-2-links</code>.
+              Open the <b>⋯</b> menu next to the branch name at the top left and choose <b>New branch…</b>. Give it a short name such as{' '}
+              <code>fix-level-2-links</code>. If you have already saved on <code>{PRODUCTION_BRANCH}</code> of your copy, the new branch takes those changes
+              with it.
             </li>
             <li>Edit and save as many pages as you like on that branch.</li>
             <li>
-              Open the branch menu again and choose <b>Create pull request</b>. GitHub opens with your changes listed: describe them and submit.
+              Open the <b>⋯</b> menu again and choose <b>Create pull request</b>. GitHub opens with your changes listed: describe them and submit.
             </li>
           </ol>
           A maintainer reviews the pull request, and merging it publishes your changes.
@@ -92,8 +94,8 @@ function Guide() {
 
       <Section title="Edit the text">
         <p>
-          The middle of the screen is the page. Click into it and type. The toolbar above it sets headings, bold, italics, lists, links and tables, and{' '}
-          <b>Reset changes</b> at the top right takes the page back to how it was when you opened it.
+          The middle of the screen is the page. Click into it and type. The toolbar above it sets headings, bold, italics, lists, links and tables, and its{' '}
+          <b>Image</b> button adds a picture. <b>Reset changes</b> at the top right throws away your unsaved edits.
         </p>
       </Section>
 
@@ -126,13 +128,14 @@ function Guide() {
         <ul>
           <li>
             <b>The Id of a Task or a Resource.</b> Readers' ticks and pins are saved under it in their browser. Change it and everyone loses that progress.
-            A new Task or Resource needs an Id that no other page uses.
+            A new one needs an Id of its own, without spaces: an Id used twice stops publishing, so give every Id on a copy of a page a new one. A drawer
+            or benchmark Resource without an Id can't be ticked or pinned.
           </li>
           <li>
             <b>The Track id of a Task</b> must match the Verification box it sits in, or the task stops counting towards the progress bar.
           </li>
           <li>
-            <b>The numbers of the sources in the Library</b> (<code>#ref-7</code>). Other pages cite them by that number. Add new sources at the end with the
+            <b>The numbers of the sources in the Library</b> (<code>#ref-N</code>). Other pages cite them by that number. Add new sources at the end with the
             next free number.
           </li>
         </ul>

@@ -1,0 +1,12 @@
+# Security headers for the static files. The Worker's own responses get the same ones from
+# src/middleware.ts, because Cloudflare does not apply this file to them: change both together.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src-attr 'none'
+
+# An SVG opened as a page of this site must not run anything.
+/*.svg
+  Content-Security-Policy: sandbox

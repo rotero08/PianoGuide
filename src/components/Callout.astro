@@ -117,6 +117,9 @@ const boxStyle = [clear && 'background-color:transparent', textStyle].filter(Boo
     color: var(--text-muted);
     line-height: 1.6;
   }
+  .callout-content :global(:is(p, ul, ol) + :is(p, ul, ol)) {
+    margin-top: 0.6rem;
+  }
   .callout-content :global(strong) {
     color: var(--text-main);
   }

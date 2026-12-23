@@ -68,6 +68,18 @@ try {
     failures++;
   }
   console.log(`${failures ? 'FAIL' : 'pass'}  ${results.length - failures}/${results.length} pages open and save cleanly in Keystatic`);
+
+  // A line that starts with `export ` or `import ` would be read as JavaScript: the build stops and
+  // the page cannot be opened again. So the editor writes its first letter as a character reference.
+  const typed = '&#x65;xport the recording.\n\n&#x69;mport it again.\n\n```\nexport PATH\n```';
+  const kept = await page.evaluate(async (source) => {
+    const { default: config } = await import('/keystatic.config.ts');
+    const field = config.collections.skills.schema.content;
+    const value = field.parse(undefined, { content: new TextEncoder().encode(source), other: new Map(), external: new Map(), slug: 'x' });
+    return new TextDecoder().decode(field.serialize(value, { slug: 'x' }).content).trim();
+  }, typed);
+  if (kept !== typed) failures++;
+  console.log(kept === typed ? 'pass  a paragraph may start with "export" or "import"' : `FAIL  saving "export …" text gives\n      ${JSON.stringify(kept)}`);
 } catch (error) {
   failures++;
   console.log(`FAIL  ${error.message}`);

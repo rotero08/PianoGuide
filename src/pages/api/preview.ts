@@ -18,14 +18,18 @@ export const prerender = false;
 /** How Cloudflare turns a branch name into the first part of its preview address. */
 const previewName = (branch: string) => branch.replace(/[^a-zA-Z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
 
+/** The most characters one part of a host name can have; here `<branch>-<worker>`. */
+const MAX_HOST_LABEL = 63;
+
 export const GET: APIRoute = async ({ url, redirect }) => {
   const branch = url.searchParams.get('branch') ?? '';
 
   // `to` must be a page of this site. Resolving it against our own origin and comparing origins
-  // rejects every way of smuggling in another address (//host, /\host, https://host).
+  // rejects //host, /\host and https://host. That is not enough by itself: "/.//host" stays on
+  // this origin but resolves to the path "//host", which as a redirect means another site.
   const requested = url.searchParams.get('to') ?? '/';
   const page = URL.canParse(requested, url.origin) ? new URL(requested, url.origin) : undefined;
-  if (!page || page.origin !== url.origin || !requested.startsWith('/')) {
+  if (!page || page.origin !== url.origin || !requested.startsWith('/') || page.pathname.startsWith('//')) {
     return new Response('The "to" parameter must be a path of this site, for example /curriculum/level-1/.', { status: 400 });
   }
   const to = page.pathname + page.search + page.hash;
@@ -37,6 +41,12 @@ export const GET: APIRoute = async ({ url, redirect }) => {
   const livePage = { text: 'Open the live page', href: to };
   if (!host || !name) {
     return notice(404, 'Branch previews are not set up', [`There is no address to look for a preview of the branch "${branch}".`, 'Set WORKERS_DEV_HOST in site.config.mjs to the workers.dev address of the site.'], [livePage]);
+  }
+
+  // Cloudflare does not say how it shortens a name that is too long, so no address is guessed.
+  const longest = MAX_HOST_LABEL - 1 - host.split('.')[0].length;
+  if (name.length > longest) {
+    return notice(404, 'No preview link for this branch', [`The branch name "${branch}" is too long for this button to work out the address of its preview.`, `Branches with names of up to ${longest} characters get a preview link here.`], [livePage]);
   }
 
   const preview = `https://${name}-${host}${to}`;

@@ -1,0 +1,108 @@
+---
+// src/components/ui/ProgressBackup.astro
+// Internal building block (not for MDX): export, import and reset of the progress saved in the
+// reader's browser. Behaviour in scripts/backup.ts.
+---
+
+<div class="progress-backup not-content" data-pagefind-ignore>
+  <details class="pb-details">
+    <summary>Back up or reset your progress</summary>
+    <div class="pb-body">
+      <p>Your ticks, pins and benchmark choices are saved only in this browser. Export them to keep a copy or to carry on in another one.</p>
+
+      <div class="pb-actions">
+        <button type="button" data-backup="export">Export progress</button>
+        <button type="button" data-backup="choose">Import a backup…</button>
+        <button type="button" data-backup="reset">Reset progress…</button>
+        <input type="file" accept="application/json,.json" data-backup-file hidden aria-label="Backup file" />
+      </div>
+
+      <div class="pb-confirm" data-backup-confirm="import" role="group" aria-label="Import a backup" hidden>
+        <p data-backup-summary></p>
+        <div class="pb-actions">
+          <button type="button" data-backup="merge">Merge with what is here</button>
+          <button type="button" data-backup="replace">Replace what is here</button>
+          <button type="button" data-backup="cancel">Cancel</button>
+        </div>
+      </div>
+
+      <div class="pb-confirm" data-backup-confirm="reset" role="group" aria-label="Reset progress" hidden>
+        <p>Delete every tick, pin and benchmark choice saved in this browser? This cannot be undone.</p>
+        <div class="pb-actions">
+          <button type="button" data-backup="confirm-reset" class="pb-danger">Yes, delete my progress</button>
+          <button type="button" data-backup="cancel">Cancel</button>
+        </div>
+      </div>
+
+      <p class="pb-status" role="status" data-backup-status></p>
+    </div>
+  </details>
+</div>
+
+<script>
+  import '../../scripts/backup';
+</script>
+
+<style>
+  .pb-details {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+    padding: 0.8rem 1.2rem;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  .pb-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-top: 0.75rem;
+  }
+  p {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+  .pb-status:empty {
+    display: none;
+  }
+  .pb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  button {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--control-border);
+    border-radius: 6px;
+    background: var(--bg-card2);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--gold);
+  }
+  .pb-danger {
+    border-color: var(--rose);
+    color: var(--rose);
+  }
+  .pb-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.8rem;
+    border: 1px dashed var(--control-border);
+    border-radius: 8px;
+  }
+  .pb-confirm[hidden] {
+    display: none;
+  }
+</style>
