@@ -3,6 +3,7 @@
 import Icon from './Icon.astro';
 import PinButton from './ui/PinButton.astro';
 import type { IconChoice } from './icons';
+import { isExternal, linkTarget, plainLabel, safeUrl, textArrows } from '../utils/links';
 
 /**
  * A book, video, score or other learning resource. It renders in one of three shapes:
@@ -28,16 +29,16 @@ export interface Props {
   /** Name of the resource. *All shapes.* */
   title: string;
   /**
-   * Unique id across the whole site; the reader's done / pinned state is saved under it.
-   * **Required for drawers and benchmarks.**
+   * Unique id across the whole site, without spaces; the reader's done / pinned state is saved
+   * under it. **Give every drawer and benchmark one:** without it they have no tick or pin.
    * @example id="lvl1-bartok"
    */
   id?: string;
   /**
    * Space-separated tags, shown as badges. Known tags: `free`, `paid`, `paid-book`, `imslp`,
-   * `video`, `freevideo`, `blueprint`, `alternate`, `branch`, `recommended`, `acoustics`,
-   * `pedagogy`, `theory`. `audition` turns a card into a "Method Audition" card. Any other
-   * word becomes a plain badge. *All shapes (benchmarks show only free / paid / imslp).*
+   * `video`, `freevideo`, `freemium`, `blueprint`, `alternate`, `branch`, `recommended`,
+   * `acoustics`, `pedagogy`, `theory`. `audition` turns a card into a "Method Audition" card.
+   * Any other word becomes a plain badge. *All shapes (benchmarks show only free / paid / imslp).*
    * @example tags="imslp recommended"
    */
   tags?: string;
@@ -47,12 +48,14 @@ export interface Props {
    */
   variant?: 'card' | 'drawer';
   /**
-   * URL or site path of the resource; adds the "Open" button (opens in a new tab). *Card, drawer.*
-   * @example link="https://imslp.org/wiki/Mikrokosmos"
+   * URL or site path of the resource; adds the "Open" button. Other sites open in a new tab,
+   * pages of this guide in the same one. *Card, drawer.*
+   * @example link="https://imslp.org/wiki/Mikrokosmos%2C_Sz.107_(Bart%C3%B3k%2C_B%C3%A9la)"
    */
   link?: string;
   /**
-   * Label of the `link` button. *Card, drawer.*
+   * Label of the `link` button. Left empty it reads "Open ↗" for another site and "Open →" for
+   * a page of this guide. *Card, drawer.*
    * @default "Open ↗"
    */
   buttonText?: string;
@@ -133,7 +136,7 @@ const {
   id,
   title,
   link,
-  buttonText = 'Open ↗',
+  buttonText,
   borderLeft = false,
   accentColor = 'rose',
   icon = 'none',
@@ -168,7 +171,8 @@ const KNOWN_TAGS: Record<string, Badge> = {
   free: { text: 'Free', type: 'free', tip: 'Completely free, open-source, or public-domain resource. Sourced at zero cost.' },
   paid: { text: 'Paid', type: 'paid', tip: 'A physical book or structured paid material. Requires purchase.' },
   freevideo: { text: 'Free Video', type: 'video', tip: 'High-quality, free video lesson.' },
-  imslp: { text: 'IMSLP', type: 'alternate', tip: 'International Music Score Library Project (IMSLP). Free public domain sheet music repository.' },
+  imslp: { text: 'IMSLP', type: 'alternate', tip: 'International Music Score Library Project (IMSLP). Free scores; copyright status varies by work and country.' },
+  freemium: { text: 'Freemium', type: 'accent', tip: 'Free to start; some features or lessons are paid.' },
   blueprint: { text: 'Blueprint', type: 'blueprint', tip: 'Structured roadmap.' },
   alternate: { text: 'Alternate', type: 'alternate', tip: 'Alternative roadmap options.' },
   video: { text: 'Video', type: 'video', tip: 'High-quality video lesson.' },
@@ -191,6 +195,13 @@ const DRAWER_LABELS: Record<string, string> = { recommended: '★ RECOMMENDED', 
 const DRAWER_CLASSES: Record<string, string> = { free: 'tag-free', recommended: 'tag-recommended', audition: 'tag-audition' };
 
 const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].includes(tag));
+
+const href = safeUrl(link);
+const sheetHref = safeUrl(sheetUrl);
+const audioHref = safeUrl(audioUrl);
+const openLabel = textArrows(buttonText || (href && !isExternal(href) ? 'Open →' : 'Open ↗'));
+/** The button text alone ("Open") says nothing in a list of links, so the name carries the title. */
+const openName = `${plainLabel(openLabel)}: ${title}`;
 ---
 
 {isBenchmark && variant === 'card' ? (
@@ -200,20 +211,26 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
         {era && <span class="uv-bench-era">{era}</span>}
         {benchmarkBadges.map((badge) => <span class:list={['badge', badge.type]} data-tip={badge.tip}>{badge.text}</span>)}
       </div>
-      <div class="bench-controls">
-        {isPrimarySelectable && <PinButton id={id} label="Pin / Unpin to benchmarks grid" />}
-        <input type="checkbox" class="bench-done-checkbox" data-check-id={id} title="Mark benchmark as completed" aria-label="Mark benchmark as completed" />
-      </div>
+      {id && (
+        <div class="bench-controls" data-pagefind-ignore>
+          {isPrimarySelectable && <PinButton id={id} label={`Pin to the benchmark list: ${title}`} tooltip="Pin to the benchmark list" />}
+          <label class="bench-done-hit" title="Mark as completed">
+            <input type="checkbox" class="bench-done-checkbox" data-check-id={id} autocomplete="off" aria-label={`Completed: ${title}`} />
+          </label>
+        </div>
+      )}
     </div>
     <span class="uv-bench-title">{title}</span>
     {composer && <span class="uv-bench-composer">{composer}</span>}
-    <p><slot /></p>
-    <div class="uv-bench-links">
-      {sheetUrl && <a class="uv-bench-link btn-link" href={sheetUrl} target="_blank" rel="noopener">Sheet ↗</a>}
-      {audioUrl && <a class="uv-bench-link btn-link" href={audioUrl} target="_blank" rel="noopener">Audio ↗</a>}
+    <div class="uv-bench-desc">
+      <slot />
     </div>
-    {isPrimarySelectable && (
-      <button type="button" class="select-bench-btn">
+    <div class="uv-bench-links" data-pagefind-ignore>
+      {sheetHref && <a class="uv-bench-link btn-link" href={sheetHref} {...linkTarget(sheetHref)} aria-label={`Sheet: ${title}`}>{textArrows('Sheet ↗')}</a>}
+      {audioHref && <a class="uv-bench-link btn-link" href={audioHref} {...linkTarget(audioHref)} aria-label={`Audio: ${title}`}>{textArrows('Audio ↗')}</a>}
+    </div>
+    {isPrimarySelectable && id && (
+      <button type="button" class="select-bench-btn" aria-label={`Select This Benchmark: ${title}`} data-pagefind-ignore>
         <Icon name="target" class="select-target-svg" strokeWidth={2} />
         <span class="select-btn-text">Select This Benchmark</span>
       </button>
@@ -240,7 +257,7 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     </div>
 
     {cardBadges.length > 0 && (
-      <div class="resource-badges">
+      <div class="resource-badges" data-pagefind-ignore>
         {cardBadges.map((badge) => <span class:list={['badge', badge.type]} data-tip={badge.tip}>{badge.text}</span>)}
       </div>
     )}
@@ -251,66 +268,76 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
       <slot />
     </div>
 
-    {link && <a href={link} target="_blank" rel="noopener" class="btn-link">{buttonText}</a>}
+    {href && <a href={href} {...linkTarget(href)} class="btn-link" aria-label={openName} data-pagefind-ignore>{openLabel}</a>}
   </div>
 ) : (
-  <details class="res-item-drawer resource-row-container" data-res-id={id} data-is-alternative={String(isAlternative)} data-is-recommended={String(has('recommended'))}>
-    <summary class="res-item-summary">
-      <div class="res-summary-left">
-        <Icon name="chevron-right" class="res-item-chev" strokeWidth={2.5} />
+  <div class="resource-row-container res-item-drawer" data-res-id={id} data-is-alternative={String(isAlternative)} data-is-recommended={String(has('recommended'))}>
+    <details class="res-item">
+      <summary class="res-item-summary">
+        <div class="res-summary-left">
+          <Icon name="chevron-right" class="res-item-chev" strokeWidth={2.5} />
 
-        <div class="res-summary-text-box">
-          <div class="res-title-badge-row">
-            <span class="res-title-label">{title}</span>
-            {tagList.map((tag) => (
-              <span
-                class:list={['res-tag-badge', tag !== 'recommended' && 'badge', DRAWER_CLASSES[tag] ?? 'tag-paid']}
-                data-tip={tag !== 'recommended' ? (KNOWN_TAGS[tag]?.tip ?? `Tag: ${tag}`) : undefined}
-              >
-                {DRAWER_LABELS[tag] ?? tag.toUpperCase()}
-              </span>
-            ))}
+          <div class="res-summary-text-box">
+            <div class="res-title-badge-row">
+              <span class="res-title-label">{title}</span>
+              {tagList.map((tag) => (
+                <span
+                  class:list={['res-tag-badge', tag !== 'recommended' && 'badge', DRAWER_CLASSES[tag] ?? 'tag-paid']}
+                  data-tip={tag !== 'recommended' ? (KNOWN_TAGS[tag]?.tip ?? `Tag: ${tag}`) : undefined}
+                  data-pagefind-ignore
+                >
+                  {DRAWER_LABELS[tag] ?? tag.toUpperCase()}
+                </span>
+              ))}
+            </div>
+            <p class="res-tagline-para">{tagline}</p>
           </div>
-          <p class="res-tagline-para">{tagline}</p>
+        </div>
+      </summary>
+
+      <div class="res-item-expanded-content">
+        <div class="res-more-inner">
+          <slot />
+
+          {(practicePlan || doneWhen) && (
+            <div class="res-meta-grid">
+              {practicePlan && (
+                <div class="res-cell">
+                  <span class="rc-label">Practice Plan</span>
+                  <span class="rc-text">{practicePlan}</span>
+                </div>
+              )}
+              {doneWhen && (
+                <div class="res-cell">
+                  <span class="rc-label">Done When</span>
+                  <span class="rc-text">{doneWhen}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div class="res-foot" data-pagefind-ignore>
+            {href && <a class="res-open btn-pill" href={href} {...linkTarget(href)} aria-label={openName}>{openLabel}</a>}
+            {id && (
+              <button type="button" class="res-mark-btn" data-check-id={id}>
+                <span class="res-mark-label">Mark as done</span><span class="sr-only">: {title}</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
+    </details>
 
-      <div class="res-controls-right">
-        {isAlternative && <PinButton id={id} label="Pin resource to main list" />}
-        <button type="button" class="res-done-checkbox" aria-label="Mark resource as completed" aria-pressed="false" data-check-id={id}>
+    {/* Outside <summary>: a button inside it is hidden from some screen readers. CSS puts it back on the row. */}
+    {id && (
+      <div class="res-controls-right" data-pagefind-ignore>
+        {isAlternative && <PinButton id={id} label={`Pin to the main list: ${title}`} tooltip="Pin to the main list" />}
+        <button type="button" class="res-done-checkbox" aria-label={`Mark as done: ${title}`} aria-pressed="false" data-check-id={id}>
           <Icon name="check" class="res-checkmark-svg" strokeWidth={3} />
         </button>
       </div>
-    </summary>
-
-    <div class="res-item-expanded-content">
-      <div class="res-more-inner">
-        <slot />
-
-        {(practicePlan || doneWhen) && (
-          <div class="res-meta-grid">
-            {practicePlan && (
-              <div class="res-cell">
-                <span class="rc-label">Practice Plan</span>
-                <span class="rc-text">{practicePlan}</span>
-              </div>
-            )}
-            {doneWhen && (
-              <div class="res-cell">
-                <span class="rc-label">Done When</span>
-                <span class="rc-text">{doneWhen}</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div class="res-foot">
-          {link && <a class="res-open btn-pill" href={link} target="_blank" rel="noopener">{buttonText}</a>}
-          <button type="button" class="res-mark-btn" data-check-id={id}>Mark as done</button>
-        </div>
-      </div>
-    </div>
-  </details>
+    )}
+  </div>
 )}
 
 <script>
@@ -333,7 +360,8 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     height: 100% !important;
     position: relative !important;
   }
-  .resource-card:hover {
+  /* Only cards that lead somewhere react to the pointer. */
+  .resource-card:has(> .btn-link):hover {
     transform: translateY(-2px);
     border-color: var(--gold);
     box-shadow: 0 4px 20px -2px rgba(var(--gold-rgb), 0.05);
@@ -452,12 +480,15 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     position: relative !important;
     cursor: help !important;
   }
+  /* Not rendered until hovered: an invisible box still widens the page on a narrow screen. The empty
+     alternative text keeps the tip out of the name of the drawer it sits in. */
   .badge::after {
     content: attr(data-tip) !important;
+    content: attr(data-tip) / "" !important;
+    display: none !important;
     position: absolute !important;
     bottom: 130% !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
+    left: 0 !important;
     background-color: var(--sl-color-bg, #12131F) !important;
     color: var(--text-main, #FAF8F5) !important;
     border: 1px solid var(--sl-color-gray-3) !important;
@@ -469,15 +500,16 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     letter-spacing: normal !important;
     font-weight: 400 !important;
     white-space: normal !important;
-    width: 210px !important;
+    width: max-content !important;
+    max-width: min(210px, 60vw) !important;
     text-align: center !important;
-    opacity: 0 !important;
     pointer-events: none !important;
-    transition: opacity 0.15s ease-out !important;
     z-index: 100 !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
   }
-  .badge:hover::after { opacity: 1 !important; }
+  @media (hover: hover) {
+    .badge:hover::after { display: block !important; }
+  }
 
   .badge.free,
   .badge.blueprint {
@@ -511,6 +543,7 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
 
   /* ---------- Drawer ---------- */
   .resource-row-container {
+    position: relative !important;
     display: block !important;
     border: none !important;
     border-bottom: 1px solid var(--border-color) !important;
@@ -519,6 +552,16 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     padding: 0.85rem 0 !important;
     background: transparent !important;
     box-shadow: none !important;
+  }
+  /* The last row of a list draws no line under itself. */
+  .resource-row-container:not(:has(~ .resource-row-container)) {
+    border-bottom: none !important;
+  }
+  /* The <details> only folds; the row around it draws the border (this undoes Starlight's). */
+  .res-item {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
   }
   .res-item-summary {
     display: flex !important;
@@ -530,7 +573,11 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     width: 100% !important;
     gap: 0.5rem !important;
     box-sizing: border-box !important;
-    padding: 0.4rem 1rem !important;
+    /* The right padding is the room the controls laid over the row need. */
+    padding: 0.4rem 3.4rem 0.4rem 1rem !important;
+  }
+  .resource-row-container[data-is-alternative="true"] .res-item-summary {
+    padding-right: 5.2rem !important;
   }
   .res-summary-left {
     display: flex !important;
@@ -549,7 +596,7 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
   .resource-row-container:hover .res-item-chev {
     color: var(--gold) !important;
   }
-  .res-item-drawer[open] .res-item-chev {
+  .res-item[open] .res-item-chev {
     transform: rotate(90deg) !important;
     color: var(--gold) !important;
   }
@@ -573,13 +620,11 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
   .res-item-summary:hover .res-title-label {
     color: var(--gold) !important;
   }
+  /* Muted rather than faded: finished rows must stay readable. */
   .resource-row-container.done .res-title-label {
     text-decoration: line-through !important;
     text-decoration-color: var(--text-faint) !important;
-    opacity: 0.55 !important;
-  }
-  .resource-row-container.done .res-tagline-para {
-    opacity: 0.45 !important;
+    color: var(--text-muted) !important;
   }
 
   .res-tag-badge {
@@ -592,8 +637,6 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     font-weight: 700 !important;
   }
   .res-tag-badge.badge::after {
-    left: 0 !important;
-    transform: none !important;
     bottom: 135% !important;
   }
   .tag-free {
@@ -619,20 +662,24 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     line-height: 1.45 !important;
     color: var(--text-muted) !important;
     margin: 0 !important;
-    transition: opacity 0.15s !important;
   }
   .res-controls-right {
+    position: absolute !important;
+    top: calc(1.25rem - 2px) !important;
+    right: 1rem !important;
     display: flex !important;
     align-items: center !important;
     gap: 0.6rem !important;
-    flex-shrink: 0 !important;
-    margin-top: 0.1rem !important;
+    height: 24px !important;
+    margin: 0 !important;
   }
 
   .res-done-checkbox {
+    position: relative !important;
+    margin: 0 !important;
     width: 20px !important;
     height: 20px !important;
-    border: 2px solid rgba(128, 128, 128, 0.25) !important;
+    border: 2px solid var(--control-border) !important;
     border-radius: 50% !important;
     background: transparent !important;
     flex-shrink: 0 !important;
@@ -642,6 +689,12 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     justify-content: center !important;
     transition: background-color 0.15s, border-color 0.15s !important;
     padding: 0 !important;
+  }
+  /* A larger target than the 20px circle. */
+  .res-done-checkbox::before {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
   }
   .res-done-checkbox:hover { border-color: var(--gold) !important; }
   .resource-row-container .res-done-checkbox.checked {
@@ -751,6 +804,7 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     justify-content: flex-start !important;
     gap: 0.3rem !important;
     height: 100% !important;
+    scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
   }
   .uv-bench-item.dashed {
     border: 1.5px dashed var(--gold) !important;
@@ -759,12 +813,10 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     border: 2px solid var(--gold) !important;
     box-shadow: 0 4px 20px -2px rgba(var(--gold-rgb), 0.15) !important;
   }
-  .uv-bench-item.completed {
-    opacity: 0.65 !important;
-  }
   .uv-bench-item.completed .uv-bench-title {
     text-decoration: line-through !important;
     text-decoration-color: var(--text-faint) !important;
+    color: var(--text-muted) !important;
   }
   .uv-bench-top {
     display: flex !important;
@@ -798,11 +850,17 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     display: block !important;
     margin-bottom: 0.4rem !important;
   }
-  .uv-bench-item p {
+  .uv-bench-desc {
     font-size: 0.92rem !important;
     color: var(--text-muted) !important;
     line-height: 1.5 !important;
     margin: 0 0 0.8rem 0 !important;
+  }
+  .uv-bench-desc :global(p) {
+    margin: 0 !important;
+  }
+  .uv-bench-desc :global(p + p) {
+    margin-top: 0.5rem !important;
   }
   .uv-bench-links {
     display: flex !important;
@@ -863,11 +921,19 @@ const category = tagList.find((tag) => ['acoustics', 'pedagogy', 'theory'].inclu
     align-items: center !important;
     gap: 0.6rem !important;
   }
+  /* The label around the checkbox is its larger target. */
+  .bench-done-hit {
+    display: inline-flex !important;
+    padding: 6px !important;
+    margin: -6px !important;
+    cursor: pointer !important;
+  }
   .bench-done-checkbox {
+    margin: 0 !important;
     position: relative !important;
     width: 20px !important;
     height: 20px !important;
-    border: 2px solid rgba(128, 128, 128, 0.25) !important;
+    border: 2px solid var(--control-border) !important;
     border-radius: 50% !important;
     background: transparent !important;
     flex-shrink: 0 !important;

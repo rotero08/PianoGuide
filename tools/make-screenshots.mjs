@@ -53,6 +53,18 @@ async function region(page, from, to = from, margin = 24) {
 
 const press = (page, selector) => page.$eval(selector, (element) => element.click());
 
+/**
+ * Back to the top, with nothing focused. Choosing a benchmark moves both to the chosen card, and a
+ * capture taken from there paints the fixed header across the middle of the picture.
+ */
+async function rest(page) {
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await sleep(500); // for "On this page" to follow
+}
+
 let server;
 try {
   // ---------- The site ----------
@@ -70,6 +82,7 @@ try {
   await press(page, '[data-bench-id="lvl1-cole-p78"] .bench-done-checkbox');
   await press(page, '[data-bench-id="lvl1-haydn"] .select-bench-btn');
   await sleep(700);
+  await rest(page);
   await save('level.png', await page.screenshot());
   // The checkpoint with its long "how to use these benchmarks" note folded away.
   await press(page, '.verification-outer-container .benchmark-guide-header');

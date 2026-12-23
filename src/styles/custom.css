@@ -69,7 +69,6 @@ starlight-theme-select select {
   font-family: 'JetBrains Mono', monospace !important;
   font-size: 0.8rem !important;
   cursor: pointer !important;
-  outline: none !important;
   min-width: 6.5rem !important; 
   padding-inline-end: 1.8rem !important; 
 }
@@ -92,7 +91,7 @@ starlight-menu-button button {
 }
 
 starlight-menu-button button:hover,
-starlight-menu-button button:focus,
+starlight-menu-button button:focus-visible,
 starlight-menu-button button[aria-expanded="true"] {
   background-color: var(--gold) !important;    
   color: var(--sl-color-black) !important;     
@@ -219,13 +218,20 @@ starlight-menu-button button[aria-expanded="true"] {
   text-decoration: underline !important;
 }
 
-/* Un-underline and remove focus outlines globally from citations */
+/* Citations show no underline or ring after a click; keyboard users still get one. */
 .sl-markdown-content a[href*="/reference/library/#ref-"]:focus,
 .sl-markdown-content a[href*="/reference/library/#ref-"]:active,
 .sl-markdown-content a[href*="/reference/library/#ref-"]:target {
   text-decoration: none !important;
-  outline: none !important;
   box-shadow: none !important;
+}
+.sl-markdown-content a[href*="/reference/library/#ref-"]:focus:not(:focus-visible),
+.sl-markdown-content a[href*="/reference/library/#ref-"]:active {
+  outline: none !important;
+}
+.sl-markdown-content a[href*="/reference/library/#ref-"]:focus-visible {
+  outline: 2px solid var(--gold) !important;
+  outline-offset: 2px !important;
 }
 
 /* Flash on the block that holds the current #hash target (added by scripts/citations.ts) */
@@ -242,6 +248,28 @@ starlight-menu-button button[aria-expanded="true"] {
 .citation-flash {
   border-radius: 4px;
   animation: citation-flash 2.5s cubic-bezier(0.25, 1, 0.5, 1);
+}
+/* A still highlight instead; scripts/citations.ts takes it off again. */
+@media (prefers-reduced-motion: reduce) {
+  .citation-flash {
+    animation: none;
+    background-color: var(--flash-color);
+  }
+}
+
+/* A control the keyboard scrolls to must not end up under the fixed header. */
+.sl-markdown-content :is(a, button, summary, input, select) {
+  scroll-margin-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height, 0rem) + 1rem);
+}
+
+/* "Continue where you left off" among the home page's buttons (scripts/resume.ts). */
+.continue-hero[hidden] {
+  display: none !important;
+}
+.continue-hero-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }
 
 /* ==========================================
@@ -325,7 +353,7 @@ starlight-menu-button button[aria-expanded="true"] {
   --gold: #C9A84C;
   --gold-rgb: 201, 168, 76; /* --gold as channels, for rgba(var(--gold-rgb), <alpha>) tints */
   --gold-light: #E2C47A;
-  --rose: #D4768A;
+  --rose: #DC889A;
   --rose-rgb: 212, 118, 138;
   --rose-dark: #A85069;
   --radius: 10px;
@@ -333,14 +361,16 @@ starlight-menu-button button[aria-expanded="true"] {
   --bg-card: #1C1F30;
   --bg-card2: #252840;
   --border-color: rgba(245,240,232,0.14);
+  /* Edges of controls (checkboxes, inputs, progress tracks): 3:1 against every background. */
+  --control-border: rgba(226, 221, 213, 0.45);
   --text-main: #FAF8F5;
   --text-muted: #B6B0A6;
   --text-faint: rgba(245, 240, 232, 0.45); /* idle icons (chevrons, pins) and strike-through lines */
   --flash-color: rgba(var(--gold-rgb), 0.25);
 
   --badge-free: #6FB58A;
-  --badge-imslp: #8E86E0;
-  --badge-video: #D4768A;
+  --badge-imslp: #9B94E5;
+  --badge-video: #DC889A;
   --badge-theory: #B58AD4;
 }
 
@@ -357,31 +387,33 @@ starlight-menu-button button[aria-expanded="true"] {
   --sl-color-gray-1: rgba(30,20,10,0.6) !important;
   --sl-color-white: #1A1824 !important;      
 
-  --sl-color-accent: #9a7420 !important;
-  --sl-color-accent-low: rgba(154,116,32,0.13) !important;
-  --sl-color-accent-high: #8a6820;
-  --sl-color-text-accent: #9a7420 !important;
+  /* Dark enough to read as text (4.5:1) on the cream backgrounds and their tints. */
+  --sl-color-accent: #6A4E0F !important;
+  --sl-color-accent-low: rgba(106,78,15,0.13) !important;
+  --sl-color-accent-high: #4E3A0B;
+  --sl-color-text-accent: #6A4E0F !important;
 
-  --gold: #9a7420;
-  --gold-rgb: 154, 116, 32;
-  --gold-light: #8a6820;
-  --rose: #A85069;
-  --rose-rgb: 168, 80, 105;
+  --gold: #6A4E0F;
+  --gold-rgb: 106, 78, 15;
+  --gold-light: #4E3A0B;
+  --rose: #8E3F57;
+  --rose-rgb: 142, 63, 87;
   --rose-dark: #A85069;
   --radius: 10px;
   --bg-dark: #FAF7F2;
   --bg-card: #EDE8DF;
   --bg-card2: #E4DDD3;
   --border-color: rgba(30,20,10,0.2);
+  --control-border: rgba(46, 40, 32, 0.55);
   --text-main: #1A1824;
   --text-muted: #4B4339;
-  --text-faint: rgba(30, 20, 10, 0.45);
+  --text-faint: rgba(30, 20, 10, 0.55);
   --flash-color: rgba(var(--gold-rgb), 0.2);
 
-  --badge-free: #3E8A63;
-  --badge-imslp: #5b54b0;
-  --badge-video: #A85069;
-  --badge-theory: #7d4fb0;
+  --badge-free: #2A6245;
+  --badge-imslp: #4F489E;
+  --badge-video: #8E3F57;
+  --badge-theory: #67399A;
 }
 
 /* ==========================================================================
@@ -455,26 +487,63 @@ starlight-menu-button button[aria-expanded="true"] {
   display: none !important;
 }
 
-/* Strip Starlight's default details left-border and vertical line in list grids */
-.sl-markdown-content details.resource-row-container,
-.sl-markdown-content details.res-item-drawer {
-  border: none !important;
-  border-bottom: 1px solid var(--border-color) !important;
-  border-inline-start: none !important;
-  border-left: none !important;
-  background: transparent !important;
-  background-color: transparent !important;
-  box-shadow: none !important;
-}
-
 /* Force strip Starlight's default details padding inside alternatives drawer so it can touch edges */
 .sl-markdown-content details.alternatives-drawer {
   padding: 0 !important;
   box-sizing: border-box !important;
 }
 
-.sl-markdown-content details.resource-row-container:last-of-type,
-.sl-markdown-content details.res-item-drawer:last-of-type {
-  border-bottom: none !important;
+/* ==========================================
+   PRINT
+   ========================================== */
+/* scripts/print.ts switches to the light theme and opens the drawers first. */
+@media print {
+  /* `:root` outranks the component styles these replace. */
+  :root :is(
+    .page > .header,
+    nav.sidebar,
+    .right-sidebar-container,
+    mobile-starlight-toc,
+    .sl-container > footer,
+    .piano-component,
+    .progress-backup,
+    .continue-link,
+    .filter-group,
+    .pin-btn,
+    .res-mark-btn,
+    .select-bench-btn,
+    .bench-select-callout,
+    .continue-hero,
+    .continue-hero-note
+  ) {
+    display: none !important;
+  }
+  :root .main-frame {
+    padding-top: 0 !important;
+  }
+
+  /* One column: side by side, long columns break across pages badly and overlap. */
+  :root .grid-layout {
+    display: block !important;
+  }
+  :root .grid-layout > * {
+    margin-bottom: 1rem !important;
+  }
+
+  .resource-row-container,
+  .task-row-container,
+  .uv-bench-item,
+  .resource-card,
+  .unified-card {
+    break-inside: avoid;
+  }
+
+  /* Without this the filled circles of finished items print empty. */
+  .task-checkbox-label,
+  .res-done-checkbox,
+  .bench-done-checkbox {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }
 

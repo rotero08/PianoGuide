@@ -17,6 +17,7 @@
 // Everything is rebuilt by `astro dev`, `astro build` and `astro sync`, and again whenever a
 // component is saved while the dev server runs.
 
+import { isUnifiedProcessor } from '@astrojs/markdown-remark';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -100,7 +101,7 @@ function iconNames(root) {
 }
 
 /** Reads every public component: its docs, its props, and whether it takes children. */
-function readComponents(root) {
+export function readComponents(root) {
   const icons = iconNames(root);
   const aliases = { IconChoice: [...icons, "'none'"].join(' | '), IconName: icons.join(' | ') };
   const expand = (text) => Object.entries(aliases).reduce((out, [alias, type]) => out.replace(new RegExp(`\\b${alias}\\b`, 'g'), type), text);
@@ -231,10 +232,11 @@ function remarkAutoImport(resolve) {
 
 /**
  * @param {object} [options]
- * @param {Record<string, { from: string, name: string }>} [options.external] Components from
- *   packages to auto-import as well, keyed by the tag name pages use: `{ StarlightCard: { from:
- *   '@astrojs/starlight/components', name: 'Card' } }`. Their Keystatic forms are written by hand
- *   in src/keystatic/components.ts.
+ * @param {Record<string, { from: string, name: string, props?: string[] }>} [options.external]
+ *   Components from packages to auto-import as well, keyed by the tag name pages use:
+ *   `{ StarlightCard: { from: '@astrojs/starlight/components', name: 'Card', props: ['title'] } }`.
+ *   `props` are the ones pages may set (see integrations/content-guard.mjs). Their Keystatic
+ *   forms are written by hand in src/keystatic/components.ts.
  */
 export default function mdxComponents({ external = {} } = {}) {
   let root;
@@ -257,8 +259,11 @@ export default function mdxComponents({ external = {} } = {}) {
       'astro:config:setup': ({ config, updateConfig }) => {
         root = fileURLToPath(config.root);
         read();
+        // Astro 6.4+ keeps Markdown plugins on the processor; Starlight adds its own the same way.
+        const { processor } = config.markdown;
+        if (!isUnifiedProcessor(processor)) throw new Error('mdx-components needs the unified() Markdown processor.');
+        processor.options.remarkPlugins.push(remarkAutoImport(resolveImport));
         updateConfig({
-          markdown: { remarkPlugins: [remarkAutoImport(resolveImport)] },
           vite: {
             plugins: [
               {

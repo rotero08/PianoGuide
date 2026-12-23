@@ -3,67 +3,83 @@
 import Icon from './Icon.astro';
 
 /**
- * A playable two-octave keyboard (click, tap, or use the A S D F G H J K / W E T Y U keys)
- * followed by a "play your first chord" button. Sound is synthesised in the browser.
- * Use at most once per page.
+ * A playable keyboard (click, tap, or type A S D F G H J K / W E T Y U; arrow keys move along
+ * it), two octaves where there is room and one on a phone, followed by a "play your first chord"
+ * button. Sound is synthesised in the browser.
  *
  * @example
  * <InteractivePiano />
  */
 export interface Props {}
+
+/** F3 to G5. */
+const NOTES = ['F3', 'F#3', 'G3', 'G#3', 'A3', 'A#3', 'B3', 'C4', 'C#4', 'D4', 'D#4', 'E4', 'F4', 'F#4', 'G4', 'G#4', 'A4', 'A#4', 'B4', 'C5', 'C#5', 'D5', 'D#5', 'E5', 'F5', 'F#5', 'G5'];
+const LETTERS: Record<string, string> = { C4: 'A', 'C#4': 'W', D4: 'S', 'D#4': 'E', E4: 'D', F4: 'F', 'F#4': 'T', G4: 'G', 'G#4': 'Y', A4: 'H', 'A#4': 'U', B4: 'J', C5: 'K' };
+const SEMITONES: Record<string, number> = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+
+let whites = 0;
+const keys = NOTES.map((note, i) => {
+  const [, name, octave] = note.match(/^([A-G]#?)(\d)$/)!;
+  const black = name.endsWith('#');
+  const midi = (Number(octave) + 1) * 12 + SEMITONES[name];
+  return {
+    note,
+    name: name[0],
+    black,
+    /** A black key sits on the boundary before this white key. */
+    boundary: black ? whites : whites++,
+    letter: LETTERS[note],
+    /** Outside the octave C4–C5, which is all a narrow screen shows. */
+    extra: i < NOTES.indexOf('C4') || i > NOTES.indexOf('C5'),
+    frequency: (440 * 2 ** ((midi - 69) / 12)).toFixed(2),
+    label: `${name.replace('#', ' sharp')} ${octave}${note === 'C4' ? ', middle C' : ''}`,
+  };
+});
 ---
 
-<div class="lab-block">
-  <div class="keyboard-wrap">
-    <div class="keyboard" id="keyboard">
-      <!-- White keys -->
-      <div class="key-white" data-note="F3"><span class="note-label">F</span></div>
-      <div class="key-white" data-note="G3"><span class="note-label">G</span></div>
-      <div class="key-white" data-note="A3"><span class="note-label">A</span></div>
-      <div class="key-white" data-note="B3"><span class="note-label">B</span></div>
-      
-      <div class="key-white" data-note="C4" data-key="a"><span class="note-label">C<span class="key-hint">A</span></span></div>
-      <div class="key-white" data-note="D4" data-key="s"><span class="note-label">D<span class="key-hint">S</span></span></div>
-      <div class="key-white" data-note="E4" data-key="d"><span class="note-label">E<span class="key-hint">D</span></span></div>
-      <div class="key-white" data-note="F4" data-key="f"><span class="note-label">F<span class="key-hint">F</span></span></div>
-      <div class="key-white" data-note="G4" data-key="g"><span class="note-label">G<span class="key-hint">G</span></span></div>
-      <div class="key-white" data-note="A4" data-key="h"><span class="note-label">A<span class="key-hint">H</span></span></div>
-      <div class="key-white" data-note="B4" data-key="j"><span class="note-label">B<span class="key-hint">J</span></span></div>
-      <div class="key-white" data-note="C5" data-key="k"><span class="note-label">C<span class="key-hint">K</span></span></div>
-      
-      <div class="key-white" data-note="D5"><span class="note-label">D</span></div>
-      <div class="key-white" data-note="E5"><span class="note-label">E</span></div>
-      <div class="key-white" data-note="F5"><span class="note-label">F</span></div>
-      <div class="key-white" data-note="G5"><span class="note-label">G</span></div>
-
-      <!-- Black keys -->
-      <div class="key-black" data-note="F#3" style="left: 37.5px;"></div>
-      <div class="key-black" data-note="G#3" style="left: 92.5px;"></div>
-      <div class="key-black" data-note="A#3" style="left: 147.5px;"></div>
-
-      <div class="key-black" data-note="C#4" style="left: 257.5px;"><span class="key-hint-black">W</span></div>
-      <div class="key-black" data-note="D#4" style="left: 312.5px;"><span class="key-hint-black">E</span></div>
-      <div class="key-black" data-note="F#4" style="left: 422.5px;"><span class="key-hint-black">T</span></div>
-      <div class="key-black" data-note="G#4" style="left: 477.5px;"><span class="key-hint-black">Y</span></div>
-      <div class="key-black" data-note="A#4" style="left: 532.5px;"><span class="key-hint-black">U</span></div>
-
-      <div class="key-black" data-note="C#5" style="left: 642.5px;"></div>
-      <div class="key-black" data-note="D#5" style="left: 697.5px;"></div>
-      <div class="key-black" data-note="F#5" style="left: 807.5px;"></div>
+<div class="piano-component" data-pagefind-ignore>
+  <div class="lab-block not-content">
+    <div class="keyboard-wrap">
+      <div class="keyboard" role="toolbar" aria-label="Piano keyboard">
+        {keys.map((key) => (
+          <button
+            type="button"
+            class:list={['piano-key', key.black ? 'key-black' : 'key-white', { 'key-extra': key.extra }]}
+            style={key.black ? `--k: ${key.boundary}` : undefined}
+            data-note={key.note}
+            data-freq={key.frequency}
+            data-key={key.letter?.toLowerCase()}
+            aria-label={key.label}
+            tabindex={key.note === 'C4' ? 0 : -1}
+          >
+            {key.black
+              ? key.letter && <span class="key-hint-black">{key.letter}</span>
+              : <span class="note-label">{key.name}{key.letter && <span class="key-hint">{key.letter}</span>}</span>}
+          </button>
+        ))}
+      </div>
     </div>
+    <p class="keyboard-hint">Tap a key, or play A S D F G H J K (White) or W E T Y U (Black).</p>
+    <label class="piano-shortcuts">
+      <input type="checkbox" checked autocomplete="off" />
+      Letter keys play notes
+    </label>
   </div>
-  <p class="keyboard-hint">Tap a key, or play A S D F G H J K (White) or W E T Y U (Black).</p>
+
+  <button type="button" class="intro-chord-block">
+    <span class="chord-play-btn">
+      <Icon name="play" class="chord-play-svg" />
+    </span>
+    <span class="chord-block-text">
+      <span class="chord-block-title">C major, your first chord</span>
+      <span class="chord-block-sub">C · E · G · pressed together</span>
+    </span>
+  </button>
 </div>
 
-<div class="intro-chord-block" id="introChordBtn" role="button" tabindex="0">
-  <div class="chord-play-btn">
-    <Icon name="play" class="chord-play-svg" />
-  </div>
-  <div class="chord-block-text">
-    <div class="chord-block-title">C major, your first chord</div>
-    <div class="chord-block-sub">C · E · G · pressed together</div>
-  </div>
-</div>
+<script>
+  import '../scripts/piano';
+</script>
 
 <style>
   .lab-block {
@@ -74,113 +90,158 @@ export interface Props {}
     margin: 1.5rem 0;
   }
   .keyboard-wrap {
-    position: relative !important;
-    overflow: hidden !important;
-    width: 100% !important;
-    display: flex !important;
-    justify-content: center !important;
+    container-type: inline-size;
+    width: 100%;
   }
+  /* White keys share the width; black keys are placed over the boundaries between them. */
   .keyboard {
-    position: relative !important;
-    height: 180px !important;
-    width: 877px !important;
-    margin: 0 auto !important;
-    font-size: 0 !important;
-    white-space: nowrap !important;
+    --whites: 16;
+    --first: 0;
+    position: relative;
+    display: flex;
+    gap: 3px;
+    height: clamp(130px, 26cqw, 180px);
+    max-width: 877px;
+    margin: 0 auto;
+    /* A finger dragged up or down still scrolls the page. */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .piano-key {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0 !important;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    transition: background 0.05s, transform 0.05s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .piano-key.pressed {
+    transform: scaleY(0.97);
+    transform-origin: top;
   }
   .key-white {
-    display: inline-block !important;
-    vertical-align: top !important;
-    width: 52px !important;
-    height: 180px !important;
-    background: var(--white-key, #F0EDE6) !important;
-    border-radius: 0 0 6px 6px !important;
-    cursor: pointer !important;
-    position: relative !important;
-    box-sizing: border-box !important;
-    border-bottom: 3px solid #c8c0b0 !important;
-    transition: background 0.05s, transform 0.05s !important;
-    margin: 0 !important;
-    margin-right: 3px !important; 
-  }
-  .key-white:last-child {
-    margin-right: 0 !important;
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    background: var(--white-key, #F0EDE6);
+    border-radius: 0 0 6px 6px;
+    /* The outline is what separates the keys from the panel on the light theme. */
+    border: 1px solid var(--control-border);
+    border-top: 0;
+    border-bottom: 3px solid #c8c0b0;
   }
   .key-white.pressed {
-    background: var(--gold-light, #E2C47A) !important;
-    transform: scaleY(0.97) !important;
-    transform-origin: top !important;
+    background: #E2C47A;
   }
   .key-black {
-    width: 32px !important;
-    height: 110px !important;
-    background: var(--black-key, #181920) !important;
-    border-radius: 0 0 4px 4px !important;
-    cursor: pointer !important;
-    position: absolute !important;
-    top: 0 !important;
-    z-index: 2 !important;
-    border-bottom: 3px solid #050508 !important;
-    box-shadow: 2px 4px 8px rgba(0,0,0,0.6) !important;
-    transition: background 0.05s, transform 0.05s !important;
-    margin: 0 !important;
+    --width: calc((100% + 3px) / var(--whites) * 0.62);
+    position: absolute;
+    top: 0;
+    left: calc((var(--k) - var(--first)) * (100% + 3px) / var(--whites) - 1.5px - var(--width) / 2);
+    width: var(--width);
+    height: 61%;
+    z-index: 2;
+    background: var(--black-key, #181920);
+    border-radius: 0 0 4px 4px;
+    border-bottom: 3px solid #050508;
+    box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.6);
   }
   .key-black.pressed {
-    background: var(--rose-dark, #A85069) !important;
-    transform: scaleY(0.97) !important;
-    transform-origin: top !important;
+    background: #A85069;
   }
+  .key-white:focus-visible {
+    outline: 3px solid #8E3F57;
+    outline-offset: -3px;
+  }
+  .key-black:focus-visible {
+    outline: 3px solid #E2C47A;
+    outline-offset: -3px;
+  }
+
+  /* One octave, C to C, where sixteen keys would be too thin to hit. */
+  @container (max-width: 32rem) {
+    .keyboard {
+      --whites: 8;
+      --first: 4;
+    }
+    .key-extra {
+      display: none;
+    }
+  }
+
+  /* The keys look the same in both themes, so their lettering has fixed colours too. */
   .note-label {
-    position: absolute !important;
-    bottom: 9px !important;
-    left: 0 !important;
-    right: 0 !important;
-    text-align: center !important;
-    font-family: 'JetBrains Mono', monospace !important;
-    font-size: 9px !important;
-    color: #666 !important;
-    pointer-events: none !important;
-    font-weight: 700 !important;
+    position: absolute;
+    bottom: 9px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: #5c574f;
+    pointer-events: none;
+    font-weight: 700;
   }
   .key-hint {
-    font-size: 8px !important;
-    opacity: 0.65 !important;
-    display: block !important;
-    margin-top: 2px !important;
-    color: var(--rose) !important;
+    display: block;
+    margin-top: 2px;
+    font-size: 10px;
+    color: #8E3F57;
   }
   .key-hint-black {
-    position: absolute !important;
-    bottom: 8px !important;
-    left: 0 !important;
-    right: 0 !important;
-    text-align: center !important;
-    font-family: 'JetBrains Mono', monospace !important;
-    font-size: 8px !important;
-    color: var(--gold) !important;
-    opacity: 0.65 !important;
-    pointer-events: none !important;
-    font-weight: 700 !important;
+    position: absolute;
+    bottom: 8px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: #C9A84C;
+    pointer-events: none;
+    font-weight: 700;
   }
   .keyboard-hint {
-    font-family: 'JetBrains Mono', monospace !important;
-    font-size: 0.75rem !important;
-    color: var(--text-muted) !important;
-    margin-top: 1rem !important;
-    margin-bottom: 0 !important;
-    opacity: 0.75 !important;
-    text-align: center !important;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin: 1rem 0 0;
+    text-align: center;
+  }
+  .piano-shortcuts {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.6rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .piano-shortcuts input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--gold);
+    cursor: pointer;
   }
 
   .intro-chord-block {
-    margin: 2rem 0;
+    width: 100%;
+    margin: 2rem 0 !important;
     padding: 1.5rem 1.8rem;
-    background-color: var(--bg-card) !important;
-    border: 1px solid var(--border-color) !important;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
     border-radius: var(--radius);
-    display: flex !important;
-    align-items: center !important;
-    gap: 1.4rem !important;
+    display: flex;
+    align-items: center;
+    gap: 1.4rem;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     cursor: pointer;
     transition: all 0.18s;
   }
@@ -188,15 +249,19 @@ export interface Props {}
     border-color: var(--gold);
     transform: translateY(-1px);
   }
+  .intro-chord-block:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
   .chord-play-btn {
-    width: 50px !important;
-    height: 50px !important;
-    background-color: var(--gold) !important;
-    border-radius: 50% !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    flex-shrink: 0 !important;
+    width: 50px;
+    height: 50px;
+    background-color: var(--gold);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
     color: var(--sl-color-black);
     transition: transform 0.15s;
   }
@@ -209,113 +274,28 @@ export interface Props {}
     transform: scale(1.08);
   }
   .chord-block-text {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: center !important;
-    margin: 0 !important;
-    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
   }
   .chord-block-title {
-    font-family: 'Playfair Display', serif !important;
-    font-size: 1.05rem !important;
-    font-weight: 700 !important;
-    color: var(--text-main) !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    line-height: 1.2 !important;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.2;
   }
   .chord-block-sub {
-    font-family: 'JetBrains Mono', monospace !important;
-    font-size: 0.68rem !important;
-    color: var(--text-muted) !important;
-    margin: 0.35rem 0 0 0 !important;
-    padding: 0 !important;
-    line-height: 1.2 !important;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    line-height: 1.2;
   }
-</style>
-
-<script>
-  const NOTE_FREQS: Record<string, number> = {
-    "F3": 174.61, "F#3": 185.00, "G3": 196.00, "G#3": 207.65, "A3": 220.00, "A#3": 233.08, "B3": 246.94,
-    "C4": 261.63, "C#4": 277.18, "D4": 293.66, "D#4": 311.13, "E4": 329.63, "F4": 349.23, "F#4": 369.99, "G4": 392.00, "G#4": 415.30, "A4": 440.00, "A#4": 466.16, "B4": 493.88,
-    "C5": 523.25, "C#5": 554.37, "D5": 587.33, "D#5": 622.25, "E5": 659.25, "F5": 698.46, "F#5": 739.99, "G5": 783.99
-  };
-
-  const KEY_MAP: Record<string, string> = {
-    "a": "C4", "s": "D4", "d": "E4", "f": "F4", "g": "G4", "h": "A4", "j": "B4", "k": "C5",
-    "w": "C#4", "e": "D#4", "t": "F#4", "y": "G#4", "u": "A#4"
-  };
-
-  const keyboard = document.getElementById('keyboard');
-  const keyFor = (note: string) => keyboard?.querySelector(`[data-note="${note}"]`);
-  let audioCtx: AudioContext | undefined;
-
-  /** A triangle fundamental plus a quiet sine octave, with a fast attack and a ~1.2s decay. */
-  function playNote(freq: number) {
-    try {
-      audioCtx ??= new AudioContext();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const now = audioCtx.currentTime;
-
-      const master = audioCtx.createGain();
-      master.gain.setValueAtTime(0, now);
-      master.gain.linearRampToValueAtTime(0.6, now + 0.008);
-      master.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
-      master.connect(audioCtx.destination);
-
-      const voices: [OscillatorType, number, number][] = [['triangle', freq, 0.5], ['sine', freq * 2, 0.15]];
-      for (const [type, frequency, level] of voices) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(frequency, now);
-        gain.gain.setValueAtTime(level, now);
-        osc.connect(gain).connect(master);
-        osc.start(now);
-        osc.stop(now + 1.25);
-      }
-    } catch (e) {
-      console.warn("AudioContext setup failed:", e);
+  @media (prefers-reduced-motion: reduce) {
+    .piano-key,
+    .intro-chord-block,
+    .chord-play-btn {
+      transition: none;
     }
   }
-
-  /** Sounds a note and lights its key; with `holdMs` the key releases by itself. */
-  function press(note: string, holdMs?: number) {
-    if (!(note in NOTE_FREQS)) return;
-    playNote(NOTE_FREQS[note]);
-    const key = keyFor(note);
-    key?.classList.add('pressed');
-    if (holdMs) setTimeout(() => key?.classList.remove('pressed'), holdMs);
-  }
-
-  for (const type of ['mousedown', 'touchstart'] as const) {
-    keyboard?.addEventListener(type, (e) => {
-      const note = (e.target as Element).closest<HTMLElement>('[data-note]')?.dataset.note;
-      if (!note) return;
-      e.preventDefault();
-      press(note, 150);
-    });
-  }
-
-  // Letter keys play notes, but never while typing in a field (e.g. the search box) or using a shortcut.
-  const isTyping = (e: KeyboardEvent) =>
-    e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'));
-
-  document.addEventListener('keydown', (e) => {
-    const note = KEY_MAP[e.key.toLowerCase()];
-    if (note && !e.repeat && !isTyping(e)) press(note);
-  });
-  document.addEventListener('keyup', (e) => {
-    const note = KEY_MAP[e.key.toLowerCase()];
-    if (note) keyFor(note)?.classList.remove('pressed');
-  });
-
-  const chordBtn = document.getElementById('introChordBtn');
-  const playChord = () => ['C4', 'E4', 'G4'].forEach((note) => press(note, 250));
-  chordBtn?.addEventListener('click', playChord);
-  chordBtn?.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    playChord();
-  });
-</script>
+</style>

@@ -3,8 +3,7 @@
 // A small standalone page for on-demand routes that have something to explain instead of a page
 // to show (no preview yet, the editor is not set up). It carries its own styles because those
 // routes run on the Worker, outside Starlight's layout.
-
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+import { escapeHtml } from './html';
 
 export function notice(status: number, heading: string, paragraphs: string[], links: { text: string; href: string }[]): Response {
   const html = `<!doctype html>

@@ -34,7 +34,10 @@ const { text } = Astro.props;
     border-radius: 999px !important;
     padding: 0.3rem 0.75rem !important;
     margin-bottom: 0.5rem !important;
-    width: max-content !important;
+    /* As wide as its text, wrapping on the narrowest screens. */
+    width: fit-content !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
   }
   .legend-dot {
     width: 11px !important;
