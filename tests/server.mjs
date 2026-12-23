@@ -25,7 +25,9 @@ export async function startAstro(command, readyPath = '/') {
   const astroDir = path.join(ROOT, 'node_modules/astro');
   const cli = path.join(astroDir, JSON.parse(fs.readFileSync(path.join(astroDir, 'package.json'), 'utf8')).bin.astro);
   // Its own process group, so that stopping it also stops the Workers runtime that `preview` starts.
-  const server = spawn(process.execPath, [cli, command, '--port', String(port)], { cwd: ROOT, stdio: 'ignore', detached: true });
+  // `--ignore-lock`: Astro 7 otherwise moves a server started by an AI agent into the background, out
+  // of reach of `stop`, and will not start one beside a `pnpm dev` that is already running.
+  const server = spawn(process.execPath, [cli, command, '--port', String(port), '--ignore-lock'], { cwd: ROOT, stdio: 'ignore', detached: true });
   const stop = () => {
     try {
       process.kill(-server.pid);

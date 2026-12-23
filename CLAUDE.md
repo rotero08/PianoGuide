@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"The Complete Pianist": a self-paced piano curriculum published as a docs site. Astro 6 + Starlight; the content is MDX in `src/content/docs/`, built from custom components in `src/components/` and editable through the Keystatic admin. Readers tick off tasks, mark resources done and pick benchmarks; all of that state lives in their browser (localStorage), there is no backend.
+"The Complete Pianist": a self-paced piano curriculum published as a docs site. Astro 7 + Starlight; the content is MDX in `src/content/docs/`, built from custom components in `src/components/` and editable through the Keystatic admin. Readers tick off tasks, mark resources done and pick benchmarks; all of that state lives in their browser (localStorage), there is no backend.
 
 `README.md` is the public face of the project: what it is and what it does, with the logo, badges and screenshots, and little else. Technical and setup detail belongs in this file, not there. `site.config.mjs` holds the facts several files share: the GitHub repository, the production branch, the site's addresses, the GitHub App slug, the list of sidebar sections and the package components pages may use.
 
@@ -30,9 +30,10 @@ corepack pnpm screenshots  # retake the README screenshots from the build (.gith
 - `.github/workflows/ci.yml` runs the build, the check and the tests on every pull request, without secrets. Actions are pinned to commit SHAs; Dependabot (`.github/dependabot.yml`) updates them and the packages.
 - `pnpm check` only type-checks `.ts` files (scripts, utils, Keystatic config, generated component types). `.astro` frontmatter is not checked: the project uses TypeScript 7, which `@astrojs/check` does not support. The script filters out errors from Starlight's own shipped `.ts` sources.
 - `wrangler deploy` publishes the live site. Only run it when asked. There is deliberately no `deploy` script: `pnpm deploy` is a built-in pnpm command, not a script runner.
-- When stopping a dev server you started, kill it by port (`lsof -ti tcp:<port>`); `pkill -f` with the command text also matches the shell running it.
+- Astro 7 notices when an AI agent runs it and starts `pnpm dev` and `pnpm preview` in the background: the command returns at once, printing the address and pid, and the server stays up until it is stopped (`corepack pnpm astro dev status`, `logs` and `stop`; likewise `astro preview`). The tests pass `--ignore-lock` to their own servers, which keeps those in the foreground and lets them run beside yours.
+- When stopping a dev server you started, kill it by port (`lsof -ti tcp:<port>`); `pkill -f` with the command text also matches the shell running it. `astro dev stop` stops whichever server the project has on record, which may be somebody else's.
 
-Version constraints that are deliberate (don't "fix" them by upgrading): Astro 6, Starlight 0.40, `@astrojs/cloudflare` 13, `@astrojs/react` 5. Newer majors exist, so `astro add <x>` and unpinned `pnpm add` pull incompatible versions; install integrations by explicit compatible version. TypeScript 7 removed `baseUrl`; `tsconfig.json` paths must stay relative. Packages with install scripts must be approved under `allowBuilds` in `pnpm-workspace.yaml`. `@astrojs/markdown-remark` is pinned to the version Astro itself depends on: change the two together. Where the system has its own libvips, `pnpm install` may try to compile `sharp` and fail; `SHARP_IGNORE_GLOBAL_LIBVIPS=1` makes it use the prebuilt binary.
+Version constraints that are deliberate (don't "fix" them by upgrading): Astro 7, Starlight 0.43, `@astrojs/cloudflare` 14, `@astrojs/react` 7. Adapter 15 is a different setup (`cloudflare.config.ts` in place of `wrangler.jsonc`, deploys with `cf`, so the Workers Builds commands change too): moving to it is a task of its own. `astro add cloudflare` or an unpinned `pnpm add` pulls it, so install integrations by explicit compatible version. Astro 7 needs Node 22.23.4 or newer. TypeScript 7 removed `baseUrl`; `tsconfig.json` paths must stay relative. Packages with install scripts must be approved under `allowBuilds` in `pnpm-workspace.yaml`. Markdown goes through `unified()` (remark), not Astro 7's default Sätteri, because `mdx-components` is a remark plugin and the content guard is built on the same parser: keep `markdown.processor` set and `@astrojs/markdown-remark` installed. Where the system has its own libvips, `pnpm install` may try to compile `sharp` and fail; `SHARP_IGNORE_GLOBAL_LIBVIPS=1` makes it use the prebuilt binary.
 
 ## Git
 
@@ -68,7 +69,7 @@ Keystatic drops any frontmatter key its form does not list, so a page's frontmat
 
 ### Content may not run code
 
-Pages come from contributors, and MDX runs what it contains: on the build machine (`import`, `{expressions}`) or in readers' browsers (HTML, `javascript:` links), where a script can take the GitHub token of a signed-in editor. `integrations/content-guard.mjs` therefore checks every Markdown file in `src/content` before Astro reads any. `astro build` and `astro sync` fail on a problem, `astro dev` only warns. It is an allow-list; when a page needs something new, widen it there and add a case to `tests/content-guard.mjs`:
+Pages come from contributors, and MDX runs what it contains: on the build machine (`import`, `{expressions}`) or in readers' browsers (HTML, `javascript:` links), where a script can take the GitHub token of a signed-in editor. `integrations/content-guard.mjs` therefore checks every Markdown file in `src/content` before Astro reads any. `astro build` and `astro sync` fail on a problem, `astro dev` only warns. It parses pages with the pipeline the build uses and refuses to run under another Markdown processor. It is an allow-list; when a page needs something new, widen it there and add a case to `tests/content-guard.mjs`:
 
 - Body: Markdown and the site's components with the props they declare. A `{…}` value must be written out (`cols={2}`, a list of plain objects), and an address must be plain text.
 - Images: a web address, a path on the site (the editor's uploads are `/uploads/…`), or `./` / `../` to a picture file that is in the project. The build imports that last kind and runs whatever it resolves to, so `isImageAllowed` must stay as strict as it is.
@@ -107,6 +108,7 @@ Write headings in normal case. `VerificationBox` capitalises its `###` headings 
 Behaviour lives in `src/scripts/*.ts` and is pulled in by a `<script>import '../scripts/x';</script>` in the component that needs it. Astro bundles and de-duplicates those, so a script runs once per page however many instances exist. Each module uses delegated listeners and finds elements by class or `data-*` attribute; that markup is the contract between a component and its script, so change both together.
 
 - Starlight has no client-side router: scripts run once per full page load. Don't add `astro:page-load` handlers.
+- Starlight's mobile menu is a popover, which Safari before 17, Chrome before 114 and Firefox before 125 do not have: without help it covers every page there. `scripts/menu.ts` and the `@supports not selector(:popover-open)` block in `custom.css` are that help; change them together. `tests/smoke.mjs` only stands in for such a browser, so check a change to either on a real one.
 - Don't use `<script is:inline>` (or `define:vars`) in components: it is emitted once per instance. That previously put a dozen copies of the same script on each level page.
 - Don't write `onclick=` or other handler attributes: the Content-Security-Policy (see Cloudflare below) blocks them.
 - State is JSON under `cp-*` localStorage keys (`store.ts`). `<Task id>` and `<Resource id>` values are those keys: they must be unique across the whole site, and renaming one discards readers' saved progress.
@@ -124,10 +126,10 @@ It reads through `getCollection`, not the filesystem, so it works in any runtime
 ### Styling
 
 - Design tokens are in `src/styles/custom.css`, in a dark and a light block. `--gold` and `--rose` are theme-aware (and `--gold` equals Starlight's accent in both themes), so gold/rose rules need no per-theme override. For tints use `rgba(var(--gold-rgb), <alpha>)` / `--rose-rgb`.
-- Starlight sets `scopedStyleStrategy: 'where'`: scoped selectors add no specificity, so ties between components are decided by source order. Most existing rules carry `!important` for that reason; match the surrounding file rather than stripping it.
+- `astro.config.mjs` sets `scopedStyleStrategy: 'where'` (Starlight did it until 0.43): scoped selectors add no specificity, so ties between components are decided by source order. Most existing rules carry `!important` for that reason; match the surrounding file rather than stripping it.
 - A parent can style a child component's root by passing `class` (the parent's scope class travels with it); use `:global()` for slotted Markdown.
 - Buttons shared by several components (`.btn-link`, `.btn-pill`) are global, in `custom.css`.
-- `custom.css` also sets the space between the end of a page and its Previous / Next links (one 2rem gap, whatever block the page ends with) and keeps the outline list inside its column.
+- `custom.css` also sets the space between the end of a page and its Previous / Next links (one 2rem gap, whatever block the page ends with) and keeps the outline list inside its column. It also holds the text and outline columns at the widths they had before Starlight 0.41.
 - `VerificationBox` restyles every `h3` inside it as a small uppercase section heading but only colours the ones written in the page (Starlight wraps those in `.sl-heading-wrapper`); a component rendering its own `h3` there keeps its own colour.
 
 ### Logo
@@ -144,7 +146,9 @@ The on-demand routes (`export const prerender = false`) are the Keystatic admin 
 
 - **A new on-demand route must be added to `assets.run_worker_first` in `wrangler.jsonc`.** With `not_found_handling: "404-page"`, Cloudflare answers a browser navigation to a path that is not a file with the 404 page without running the Worker. Such a route works with `curl` and 404s in the browser; `tests/routes.mjs` exists to catch exactly that.
 - **Security headers are in two places** that must match: `public/_headers` for files and `src/middleware.ts` for what the Worker answers (Cloudflare does not apply `_headers` to those). `tests/routes.mjs` compares them.
-- `astro.config.mjs` names a session driver only to stop the adapter from defaulting to a Cloudflare KV store (nothing uses sessions), and excludes `@keystatic/astro` from dependency pre-bundling because esbuild cannot resolve the virtual module its routes import. Both look removable and are not.
+- `astro.config.mjs` names a session driver only to stop the adapter from defaulting to a Cloudflare KV store (nothing uses sessions), and excludes `@keystatic/astro` from dependency pre-bundling, which could not resolve the virtual module its routes import. Both look removable: the first is not, and the second has to be tried with a signed-in admin, which no test does.
+- A plugin there leaves `@bruits/satteri-wasm32-wasi` unresolved: the home page's Starlight cards bring Sätteri into the Worker's module graph, and the build fails without it. It holds while the Worker renders no content.
+- `vite.build.cssTarget` is set to the targets of Vite 7. Vite 8's defaults drop `-webkit-backdrop-filter` and write media queries that Safari 16.0 cannot read.
 - Cloudflare (Workers Builds) is connected to the repository and builds and deploys every push to `main` (`pnpm run build`, then `npx wrangler deploy`), which is how a save in the live editor reaches the site. `site.config.mjs` holds the site's addresses; change `SITE_URL` there if it gets its own domain.
 - Branch previews come from Workers Builds running `wrangler preview` for branches other than `main`, when preview builds are enabled for the Worker; they are served at `<branch>-<worker>.<account>.workers.dev` and get none of the production secrets (the `previews` block in `wrangler.jsonc`), so the admin does not work there.
 
