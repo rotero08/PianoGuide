@@ -71,6 +71,7 @@ Keystatic drops any frontmatter key its form does not list, so a page's frontmat
 Pages come from contributors, and MDX runs what it contains: on the build machine (`import`, `{expressions}`) or in readers' browsers (HTML, `javascript:` links), where a script can take the GitHub token of a signed-in editor. `integrations/content-guard.mjs` therefore checks every Markdown file in `src/content` before Astro reads any. `astro build` and `astro sync` fail on a problem, `astro dev` only warns. It is an allow-list; when a page needs something new, widen it there and add a case to `tests/content-guard.mjs`:
 
 - Body: Markdown and the site's components with the props they declare. A `{…}` value must be written out (`cols={2}`, a list of plain objects), and an address must be plain text.
+- Images: a web address, a path on the site (the editor's uploads are `/uploads/…`), or `./` / `../` to a picture file that is in the project. The build imports that last kind and runs whatever it resolves to, so `isImageAllowed` must stay as strict as it is.
 - Frontmatter: the settings named above, without HTML. Only pages directly in `docs/` may also set `template`, `tableOfContents`, `pagefind`, `editUrl: false` and a `hero`.
 - What a prop's value may be is in `integrations/content-rules.mjs`, which the Keystatic forms use too. A prop whose name ends in `link`, `url`, `href` or `src` is treated as an address (site path, `http`, `https` or `mailto`), so name address props that way.
 

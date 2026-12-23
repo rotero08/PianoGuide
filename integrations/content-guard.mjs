@@ -13,6 +13,8 @@
 //   - Body: Markdown plus the site's components, with only the props they declare. No `import` or
 //     `export`, no `{expressions}` (a prop may have a written-out value such as `cols={2}`), no
 //     HTML, no `{...spread}`, and only safe addresses (integrations/content-rules.mjs).
+//   - Pictures: a web address, a path on the site, or ./ or ../ to a picture that is in the
+//     project. The build imports that last kind, and runs whatever it turns out to be.
 //   - Frontmatter: title, description, sidebar.order and sidebar.label. The pages directly in
 //     docs/ (home, 404) may also set a template and a hero, without HTML or extra attributes.
 //
@@ -20,7 +22,7 @@
 
 import { isUnifiedProcessor, parseFrontmatter } from '@astrojs/markdown-remark';
 import { createProcessor } from '@mdx-js/mdx';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import remarkDirective from 'remark-directive';
@@ -37,6 +39,34 @@ const MARKDOWN = /\.(md|mdx|markdown|mdown|mkdn|mkd|mdwn)$/i;
  */
 const IMAGE_FILE = /\.(avif|gif|jpe?g|png|svg|webp)$/i;
 const isPicture = (name) => IMAGE_FILE.test(name) && (!/\.svg$/i.test(name) || name.endsWith('.svg'));
+
+/**
+ * May a page show this image? The build imports every image address that is neither a web address
+ * nor starts with "/", and it runs whatever that turns out to be. So such an address has to be the
+ * plain path of a picture that is there (`hasPicture`):
+ *   - it starts with ./ or ../ (a bare name is looked up in the installed packages);
+ *   - it has no "#" or "?": the build follows a "/../" after them to any file on the machine;
+ *   - it names a real file: for a missing `a.png` the build takes `a.png.mjs`, and a link named
+ *     like a picture can point at a script.
+ */
+function isImageAllowed(url, hasPicture) {
+  if (/^(https?:\/\/|\/)/i.test(url)) return isSafeUrl(url);
+  try {
+    // The build imports `decodeURI(url)`. A "%" left after that is an encoded "#", "?" or "/".
+    const file = decodeURI(url);
+    return /^\.\.?\//.test(file) && !/[#?%\\\0]/.test(file) && isPicture(file) && hasPicture(file);
+  } catch {
+    return false;
+  }
+}
+
+/** Is `file`, as written in a page in `folder`, a file of the project itself, with no link on the way? */
+function isProjectFile(root, folder, file) {
+  const target = path.resolve(folder, file);
+  const inside = path.relative(root, target);
+  if (inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) return false;
+  return Boolean(lstatSync(target, { throwIfNoEntry: false })?.isFile()) && realpathSync(target) === path.join(realpathSync(root), inside);
+}
 
 /** The names pages may use as tags, each with the props it declares. */
 export function allowedComponents(root, external = {}) {
@@ -79,7 +109,7 @@ function literalStrings(program, prop) {
 }
 
 /** Problems in the parsed body of one page, as `{ line, message }`. */
-function bodyProblems(tree, components) {
+function bodyProblems(tree, components, hasPicture) {
   const problems = [];
   const report = (node, message) => problems.push({ line: node.position?.start.line, message });
   const nodes = [...nodesOf(tree)];
@@ -89,8 +119,7 @@ function bodyProblems(tree, components) {
     if (!isSafeUrl(node.url)) report(node, `the link "${node.url}" is not allowed`);
   };
   const checkImage = (node) => {
-    const relative = !/^([a-z][a-z0-9+.-]*:|\/)/i.test(node.url);
-    if (!isSafeUrl(node.url) || (relative && !isPicture(node.url.replace(/[?#].*/s, '')))) report(node, `the image "${node.url}" is not allowed`);
+    if (!isImageAllowed(node.url, hasPicture)) report(node, `the image "${node.url}" is not allowed: use an upload (/uploads/…), a web address, or ./picture.png for a file that is there`);
   };
   const checkElement = (node) => {
     const props = components.get(node.name);
@@ -187,16 +216,17 @@ function frontmatterProblems(data, atRoot) {
 /**
  * Returns a function that lists the problems of one `.mdx` page, given its text.
  * `remarkPlugins` are the syntax extensions of the build besides GitHub-flavoured Markdown, so
- * that the guard reads a page the way the build does.
+ * that the guard reads a page the way the build does. `hasPicture` says whether the page has a
+ * relative picture beside it; without it, relative images are refused.
  */
 export function pageChecker({ components, remarkPlugins = [remarkDirective] }) {
   const parser = createProcessor({ format: 'mdx', remarkPlugins: [remarkGfm, ...remarkPlugins] });
-  return (source, { atRoot = false } = {}) => {
+  return (source, { atRoot = false, hasPicture = () => false } = {}) => {
     try {
       // The frontmatter is blanked rather than cut off, so line numbers stay those of the file.
       const { frontmatter, content } = parseFrontmatter(source, { frontmatter: 'empty-with-spaces' });
       const tree = parser.parse(content);
-      return [...frontmatterProblems(frontmatter, atRoot), ...bodyProblems(tree, components)];
+      return [...frontmatterProblems(frontmatter, atRoot), ...bodyProblems(tree, components, hasPicture)];
     } catch (error) {
       return [{ line: error.line, message: `cannot be read: ${error.reason ?? error.message}` }];
     }
@@ -226,7 +256,8 @@ export function checkContent(root, options) {
   visit(content, (file, name) => {
     if (!MARKDOWN.test(name)) return;
     if (!name.endsWith('.mdx')) return report(file, 'only .mdx pages are allowed (rename the file)');
-    const where = { atRoot: path.dirname(file) === path.join(content, 'docs') };
+    const folder = path.dirname(file);
+    const where = { atRoot: folder === path.join(content, 'docs'), hasPicture: (picture) => isProjectFile(root, folder, picture) };
     for (const problem of check(readFileSync(file, 'utf8'), where)) problems.push({ file, ...problem });
   });
   visit(path.join(root, 'public/uploads'), (file, name) => {
