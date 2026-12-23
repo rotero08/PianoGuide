@@ -74,6 +74,16 @@ const hostile = [
   // Images that are not pictures or not from the web
   body('![x](javascript:alert(1))', 'the image'),
   body('![x](../../../.env)', 'the image'),
+  // The build runs what it imports, and follows the path on past "#" and "?"
+  body('![x](./a.png#/../../x.mjs)', 'the image'),
+  body('![x](./a.png?/../../x.mjs)', 'the image'),
+  body('![x][y]\n\n[y]: ./a.png&#35;/../../x.mjs', 'the image'),
+  body('![x](<https:#/../../x.mjs>)', 'the image'),
+  body('![x](../x.mjs%23.png)', 'the image'),
+  // A bare name is looked up in the installed packages
+  body('![x](some-package/photo.png)', 'the image'),
+  // Without a file to point at, a relative image is refused (see "In the build")
+  body('![x](./photo.png)', 'the image'),
   body('![x](file:///etc/passwd)', 'the image'),
   body('![x][y]\n\n[y]: ../../../.env', 'the image'),
   // The sandbox header for .svg files matches by case (public/_headers)
@@ -104,6 +114,7 @@ const benign = [
   '| a | b |\n|---|---|\n| 1 | 2 |\n\nA note.[^1] ~~Old~~\n\n[^1]: The footnote.\n\n- [ ] Task list',
   'Play at < 60 BPM, then [write](mailto:someone@example.com), see [8](/reference/library/#ref-8), [up](../technique-1/) and https://example.com/a?b=1&c=2.',
   '![icon](/favicon.svg) ![photo](./photo.PNG) ![drawing](./drawing.svg) ![remote](https://example.com/a.png)',
+  '![spaced](<./my photo.png>) ![up](../shared/hand%20position.jpg) ![sized](https://example.com/a.png?w=100#top)',
   '```html\n<script>alert(1)</script>\n{process.env.HOME}\n[x](javascript:alert(1))\n```\n\nInline `<img onerror>` and `import x`.',
   ':::note\nAn aside.\n:::',
   '<Callout title="Goal" bordered textColor="var(--text-main)">Text</Callout>',
@@ -113,7 +124,7 @@ const benign = [
   '<Task id="t1" trackId="x" link="https://example.com/">Practise</Task>\n\n<InteractivePiano />',
 ];
 for (const source of benign) {
-  const problems = problemsOf(page(source));
+  const problems = problemsOf(page(source), { hasPicture: () => true });
   check(`accepts ${JSON.stringify(source.split('\n')[0].slice(0, 60))}`, problems.length === 0, problems);
 }
 const splash = problemsOf(page('Text.', "title: Not found\ntemplate: splash\neditUrl: false\npagefind: false\ntableOfContents: false\nhero:\n  title: '404'\n  tagline: Check the address.\n  actions:\n    - { text: Home, link: /, icon: right-arrow, variant: primary }"), atRoot);
@@ -148,6 +159,28 @@ try {
       at('public/uploads/skills/linked.png').includes('symbolic links'),
     found,
   );
+
+  // A relative image is imported by the build, which runs what it finds: it must be a real file.
+  const lessons = path.join(temp, 'src/content/docs/lessons');
+  fs.mkdirSync(path.join(lessons, 'folder.png'), { recursive: true });
+  fs.mkdirSync(path.join(temp, 'src/assets'), { recursive: true });
+  for (const file of ['src/content/docs/lessons/there.png', 'src/assets/my photo.png']) fs.writeFileSync(path.join(temp, file), '');
+  fs.writeFileSync(path.join(lessons, 'folder.png/index.mjs'), '');
+  fs.writeFileSync(path.join(lessons, 'missing.png.mjs'), '');
+  fs.symlinkSync(path.join(temp, 'secret.md'), path.join(temp, 'src/assets/linked.png'));
+  fs.symlinkSync(path.join(temp, 'src/assets'), path.join(temp, 'src/linked'));
+  const images = {
+    good: '![a](./there.png) ![b](../../../assets/my%20photo.png) ![c](<../../../assets/my photo.png>)',
+    bad: ['./missing.png', './folder.png', './not-there.png', '../../../assets/linked.png', '../../../linked/my%20photo.png'],
+  };
+  // A picture that exists, but in another folder than the project's
+  images.bad.push(encodeURI(path.relative(lessons, path.join(ROOT, 'public/apple-touch-icon.png')).replaceAll(path.sep, '/')));
+  fs.writeFileSync(path.join(lessons, 'good.mdx'), page(images.good));
+  fs.writeFileSync(path.join(lessons, 'bad.mdx'), page(images.bad.map((url) => `![x](${url})`).join('\n\n')));
+  const pictured = checkContent(temp, { components }).filter((problem) => path.dirname(problem.file) === lessons);
+  check('a relative image may be a picture that is in the project', !pictured.some((problem) => problem.file.endsWith('good.mdx')), pictured);
+  const refusedImages = images.bad.filter((url) => pictured.some((problem) => problem.file.endsWith('bad.mdx') && problem.message.includes(`"${url}"`)));
+  check('not a missing file, a folder, a link or a file outside it', refusedImages.length === images.bad.length, { refusedImages, pictured });
 
   /** What the integration does at the start of `astro <command>`. */
   const run = (command) => {
