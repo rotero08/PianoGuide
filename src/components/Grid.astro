@@ -223,7 +223,9 @@ const gridStyle = {
       grid-template-columns: 1fr !important;
     }
   }
-  .grid-layout :global(*) {
+  /* The reset adds no specificity, so that a margin a component marks `!important` for itself beats it
+     whichever of the two stylesheets comes first. */
+  :where(.grid-layout) :global(*) {
     margin-top: 0 !important;
     margin-bottom: 0 !important;
   }

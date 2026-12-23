@@ -83,19 +83,64 @@ select option {
 /* ==========================================
    MOBILE MENU TOGGLE OVERRIDES
    ========================================== */
-starlight-menu-button button {
+.sl-menu-button {
   background-color: var(--bg-card) !important; 
   color: var(--gold) !important;               
   border: 1px solid var(--border-color) !important;
   transition: background-color 0.12s ease-in-out, color 0.12s ease-in-out, border-color 0.12s ease-in-out !important; 
 }
 
-starlight-menu-button button:hover,
-starlight-menu-button button:focus-visible,
-starlight-menu-button button[aria-expanded="true"] {
+.sl-menu-button:hover,
+.sl-menu-button:focus-visible,
+.sl-menu-button[aria-expanded="true"] {
   background-color: var(--gold) !important;    
   color: var(--sl-color-black) !important;     
   border-color: var(--gold) !important;
+}
+
+/* While the menu is open (the rule above covers browsers without popovers). A rule of its own: a browser that does not know `:popover-open` drops the
+   whole rule it is in. */
+.sl-menu-button:has(~ :popover-open) {
+  background-color: var(--gold) !important;    
+  color: var(--sl-color-black) !important;     
+  border-color: var(--gold) !important;
+}
+
+/* The border leaves 14px for the icon, which Starlight's icons no longer shrink into by themselves. */
+.sl-menu-button svg {
+  min-width: 0;
+}
+
+/* Safari before 17, Chrome before 114 and Firefox before 125 have no popovers, which Starlight's
+   menu is built on: left alone it would cover every page on a narrow screen. Here it stays closed
+   until `scripts/menu.ts`, which only runs in those browsers, is told to open it. */
+@supports not selector(:popover-open) {
+  .sl-menu-button:not([aria-expanded="true"]) .close-menu,
+  .sl-menu-button[aria-expanded="true"] .open-menu {
+    display: none;
+  }
+
+  .sl-menu-button[aria-expanded="true"] {
+    box-shadow: none;
+  }
+
+  .sl-menu-button[aria-expanded="true"] .close-menu {
+    display: block;
+  }
+
+  @media (max-width: 49.99rem) {
+    #starlight__sidebar {
+      display: none;
+    }
+
+    body[data-menu-open] {
+      overflow: hidden;
+    }
+
+    body[data-menu-open] #starlight__sidebar {
+      display: block;
+    }
+  }
 }
 
 /* ==========================================
@@ -137,6 +182,18 @@ starlight-menu-button button[aria-expanded="true"] {
 @media (min-width: 72rem) {
   .right-sidebar-panel > .sl-container {
     max-width: calc((100vw - var(--sl-content-width)) / 2 - 2 * var(--sl-sidebar-pad-x));
+  }
+}
+
+/* Starlight 0.41 stopped letting that column get narrower than the left sidebar, which with the wide
+   content set above takes the room from the text (720px instead of 800px on a 1440px screen). These
+   are the widths it had before. */
+@media (min-width: 72rem) {
+  .right-sidebar-container {
+    width: calc(var(--sl-sidebar-width) + (100% - var(--sl-content-width) - var(--sl-sidebar-width)) / 2);
+  }
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: calc(var(--sl-content-width) + (100% - var(--sl-content-width) - var(--sl-sidebar-width)) / 2);
   }
 }
 .right-sidebar a {
@@ -435,9 +492,9 @@ starlight-menu-button button[aria-expanded="true"] {
     box-shadow: 0 0 24px rgba(0, 0, 0, 0.4) !important;
   }
 
-  body[data-mobile-menu-expanded] nav.sidebar,
-  body[data-mobile-menu-expanded] .sidebar-pane,
-  body[data-mobile-menu-expanded] #starlight__sidebar {
+  body:has(#starlight__sidebar:popover-open) nav.sidebar,
+  body:has(#starlight__sidebar:popover-open) .sidebar-pane,
+  body:has(#starlight__sidebar:popover-open) #starlight__sidebar {
     background-color: var(--sl-color-bg) !important;
     z-index: 1000 !important;
   }

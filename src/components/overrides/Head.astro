@@ -2,7 +2,8 @@
 // src/components/overrides/Head.astro
 // Starlight <Head> override (wired up in astro.config.mjs). Adds the scripts every page needs:
 // citations (plus the reference numbering, on pages that actually cite something), the
-// end-of-page rule for "On this page", "continue where you left off", printing and the mobile menu.
+// end-of-page rule for "On this page", "continue where you left off", printing and the mobile menu
+// in browsers without popovers.
 import Default from '@astrojs/starlight/components/Head.astro';
 import { getContentIndex } from '../../utils/contentIndex';
 
