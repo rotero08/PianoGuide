@@ -4,6 +4,3 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
-overrides:
-  # Astro 6 asks for sharp 0.34, whose libvips has known holes in reading images (AVIF among them).
-  sharp: ^0.35.5

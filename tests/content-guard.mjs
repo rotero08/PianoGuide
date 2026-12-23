@@ -183,12 +183,12 @@ try {
   check('not a missing file, a folder, a link or a file outside it', refusedImages.length === images.bad.length, { refusedImages, pictured });
 
   /** What the integration does at the start of `astro <command>`. */
-  const run = (command) => {
+  const run = (command, processor = unified()) => {
     const warnings = [];
     const guard = contentGuard({ external: PACKAGE_COMPONENTS });
     guard.hooks['astro:config:setup']({ command });
     try {
-      guard.hooks['astro:config:done']({ config: { root: pathToFileURL(`${temp}/`), markdown: { processor: unified() } }, logger: { warn: (message) => warnings.push(message) } });
+      guard.hooks['astro:config:done']({ config: { root: pathToFileURL(`${temp}/`), markdown: { processor } }, logger: { warn: (message) => warnings.push(message) } });
     } catch (error) {
       return { error: error.message, warnings };
     }
@@ -200,6 +200,8 @@ try {
   const dev = run('dev');
   check('the dev server only warns, so the page can still be fixed', !dev.error && dev.warnings.join().includes('bad.mdx'), dev);
   check('preview serves what was built', !run('preview').error && run('preview').warnings.length === 0);
+  const other = run('build', { name: 'satteri', options: {} });
+  check('a build with a Markdown processor the guard cannot follow is refused', other.error?.includes('unified()'), other);
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }

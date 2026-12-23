@@ -285,7 +285,10 @@ export default function contentGuard({ external = {} } = {}) {
         if (command === 'preview') return; // serves what an earlier build made
         const root = fileURLToPath(config.root);
         const { processor } = config.markdown;
-        const remarkPlugins = isUnifiedProcessor(processor) ? [remarkDirective, ...processor.options.remarkPlugins.filter((plugin) => typeof plugin !== 'string')] : undefined;
+        // Another processor (Astro's default is Sätteri) reads pages its own way, so this check could
+        // not vouch for what such a build would run.
+        if (!isUnifiedProcessor(processor)) throw new Error('content-guard needs the unified() Markdown processor.');
+        const remarkPlugins = [remarkDirective, ...processor.options.remarkPlugins.filter((plugin) => typeof plugin !== 'string')];
         const problems = checkContent(root, { components: allowedComponents(root, external), remarkPlugins });
         if (!problems.length) return;
         const report = [

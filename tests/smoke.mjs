@@ -85,6 +85,8 @@ try {
   const bench = (id) => `[data-bench-id="${id}"]`;
 
   check('columns count their resources', (await text(page, '#technique .ct-progress-text')) === '0/3 done' && (await text(page, '#reading .ct-progress-text')) === '0/1 done');
+  // A grid resets the margins of its tiles; the ones a component insists on have to survive that.
+  check('a column keeps its own spacing inside the grid', (await page.$eval('#technique .column-track-progress', (el) => getComputedStyle(el).marginTop)) !== '0px');
 
   await click(page, `${row('lvl1-siskind')} .res-done-checkbox`);
   const siskind = await page.$eval(row('lvl1-siskind'), (el) => ({ done: el.classList.contains('done'), open: el.open }));
@@ -377,9 +379,67 @@ try {
   const lost = (await page.$$eval('.backlink-span a', (links) => links.map((a) => a.getAttribute('href')))).filter((href) => !citeIds.has(href));
   check('every backlink in the library leads to a citation', citeIds.size > 0 && lost.length === 0, lost);
   check('the pages run without script errors', page.errors.length === 0, page.errors.join(' | '));
+
+  // ---------- The menu on a phone ----------
+  await page.goto(`${origin}/curriculum/level-1/`, { waitUntil: 'load' });
+  const menu = () => page.evaluate(() => ({
+    behind: document.querySelector('.main-frame').inert,
+    colour: getComputedStyle(document.querySelector('.sl-menu-button')).backgroundColor,
+  }));
+  const closed = await menu();
+  await click(page, '.sl-menu-button');
+  await page.mouse.move(5, 700); // off the button, whose hover colour is the open one
+  await sleep(200);
+  const opened = await menu();
+  check('the open menu keeps the keyboard out of the page behind it', !closed.behind && opened.behind, { closed, opened });
+  check('the menu button shows that the menu is open', opened.colour !== closed.colour, { closed, opened });
+  await page.keyboard.press('Escape');
+  await sleep(200);
+  check('Escape closes the menu and frees the page', !(await menu()).behind);
   const missing = await page.goto(`${origin}/no-such-page/`, { waitUntil: 'load' });
   const ways = await page.$$eval('a', (links) => links.map((a) => a.textContent.trim()));
   check('an unknown address offers a way back', missing.status() === 404 && ways.some((label) => label.startsWith('Go to the start page')), missing.status());
+  await page.close();
+
+  // ---------- The menu without popovers (Safari and iOS before 17) ----------
+  // This browser has them, so stand in for one that does not: answer "no" to the script's question,
+  // drop the attribute such a browser would ignore and apply the styles it would.
+  page = await open('/', {}, { width: 375, height: 740 });
+  await page.evaluateOnNewDocument(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...query) => query[0] !== 'selector(:popover-open)' && supports(...query);
+  });
+  await page.goto(`${origin}/curriculum/level-1/`, { waitUntil: 'load' });
+  await page.evaluate(() => {
+    document.querySelector('#starlight__sidebar').removeAttribute('popover');
+    const own = [...document.styleSheets].filter((sheet) => !sheet.href || sheet.href.startsWith(location.origin));
+    const block = own.flatMap((sheet) => [...sheet.cssRules]).find((rule) => rule.conditionText === 'not selector(:popover-open)');
+    const style = document.createElement('style');
+    style.textContent = [...(block?.cssRules ?? [])].map((rule) => rule.cssText).join('');
+    document.head.append(style);
+  });
+  const fallback = () => page.evaluate(() => {
+    const shown = (selector) => getComputedStyle(document.querySelector(selector)).display !== 'none';
+    return {
+      menu: shown('#starlight__sidebar'),
+      icons: `${shown('.sl-menu-button .open-menu') ? 'open' : ''}${shown('.sl-menu-button .close-menu') ? 'close' : ''}`,
+      expanded: document.querySelector('.sl-menu-button').getAttribute('aria-expanded'),
+      behind: document.querySelector('.main-frame').inert,
+      scroll: getComputedStyle(document.body).overflow,
+    };
+  });
+  const shut = (state) => !state.menu && state.icons === 'open' && state.expanded === 'false' && !state.behind && state.scroll !== 'hidden';
+  const before = await fallback();
+  await click(page, '.sl-menu-button');
+  const after = await fallback();
+  check('without popovers the menu stays closed until the button opens it', shut(before) && after.menu && after.icons === 'close' && after.expanded === 'true' && after.behind && after.scroll === 'hidden', { before, after });
+  await click(page, '.sl-menu-button');
+  const again = await fallback();
+  await click(page, '.sl-menu-button');
+  await page.keyboard.press('Escape');
+  await sleep(100);
+  const escaped = await fallback();
+  check('without popovers the button and Escape close the menu', shut(again) && shut(escaped), { again, escaped });
   await page.close();
 } catch (error) {
   check('test run completed', false, error.stack);

@@ -13,6 +13,7 @@ updates:
       # The majors CLAUDE.md holds back.
       - dependency-name: astro
         update-types: ['version-update:semver-major']
+      # 15 wants cloudflare.config.ts and `cf` in place of wrangler.jsonc and Wrangler.
       - dependency-name: '@astrojs/cloudflare'
         update-types: ['version-update:semver-major']
       - dependency-name: '@astrojs/react'
@@ -24,8 +25,8 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'remark-*'
         update-types: ['version-update:semver-major']
-      # Pinned to the version astro itself depends on; change the two together.
       - dependency-name: '@astrojs/markdown-remark'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

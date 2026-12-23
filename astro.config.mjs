@@ -1,5 +1,6 @@
 import { defineConfig, sessionDrivers } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import { unified } from '@astrojs/markdown-remark';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
 import keystatic from '@keystatic/astro';
@@ -23,14 +24,37 @@ const GOOGLE_FONTS =
 // https://astro.build/config
 export default defineConfig({
 	site: SITE_URL || undefined,
+	// Astro 7 reads Markdown with Sätteri unless told otherwise. The site stays on remark: the
+	// component auto-imports are a remark plugin, and the content guard is built on the same parser,
+	// so that it reads a page the way the build does (see integrations/).
+	markdown: { processor: unified() },
+	// Astro 7's default ('jsx') drops the line breaks between elements, which can run words together.
+	compressHTML: true,
+	// Scoped styles add no specificity, and a parent's scope travels with the `class` it hands a child.
+	// The components are written for that. Starlight set this itself until 0.43.
+	scopedStyleStrategy: 'where',
 	// Nothing here uses Astro sessions (the admin keeps its sign-in in cookies). Naming a driver
 	// stops the adapter from defaulting to a Cloudflare KV store that would have to be created.
 	session: { driver: sessionDrivers.memory() },
 	vite: {
-		// The Workers build pre-bundles server dependencies with esbuild, which cannot resolve the
+		// The Workers build pre-bundles server dependencies, a step that could not resolve the
 		// virtual module Keystatic's routes import the config through. Left out of pre-bundling,
 		// the package goes through Vite's own plugins, which can.
 		optimizeDeps: { exclude: isDev ? [] : ['@keystatic/astro'] },
+		// Vite 8 raised its default browser targets, which drops `-webkit-backdrop-filter` and writes media
+		// queries Safari 16.0 cannot read. These are the targets the CSS was built for before (Vite 7's).
+		build: { cssTarget: ['chrome107', 'edge107', 'firefox104', 'safari16'] },
+		plugins: [
+			{
+				// The home page takes Starlight's cards from the barrel file that also holds Tabs, Steps and
+				// FileTree, and those use Sätteri, so it lands in the Worker's module graph. Sätteri's
+				// WebAssembly build is not installed, and the Worker renders no content (every page is
+				// prerendered), so the import is left unresolved instead of stopping the build.
+				name: 'satteri-wasm-external',
+				enforce: 'pre',
+				resolveId: (id) => (id === '@bruits/satteri-wasm32-wasi' ? { id, external: true } : undefined),
+			},
+		],
 	},
 	// Every page is prerendered to static HTML (Astro's default `output: 'static'`). The adapter lets
 	// individual routes opt out with `export const prerender = false` and run on Cloudflare Workers:
